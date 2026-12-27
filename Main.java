@@ -2,17 +2,77 @@ package store.laza.app;
 import android.app.Activity;
 import android.content.*;
 import android.os.Bundle;
+import android.os.Build;
+import android.view.*;
 import android.webkit.*;
 import android.widget.Toast;
 
 public class Main extends Activity {
     WebView view;
+    private void immersive() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.systemBars());
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN |
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) immersive();
+    }
+
+    private String safeArea = "";
+    private void updateSafeArea() {
+        if (!safeArea.isEmpty()) view.evaluateJavascript(safeArea, null);
+    }
+
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(0xff130e12);
+        Window window = getWindow();
+        window.setStatusBarColor(0);
+        window.setNavigationBarColor(0);
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(lp);
+        }
         view = new WebView(this);
         view.setBackgroundColor(0xff421326);
         setContentView(view);
+        immersive();
+        view.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top=0, bottom=0, left=0, right=0;
+            if (Build.VERSION.SDK_INT >= 28) {
+                DisplayCutout cut = insets.getDisplayCutout();
+                if (cut != null) {
+                    top=cut.getSafeInsetTop();
+                    bottom=cut.getSafeInsetBottom();
+                    left=cut.getSafeInsetLeft();
+                    right=cut.getSafeInsetRight();
+                }
+            }
+            float density = getResources().getDisplayMetrics().density;
+            if (Build.VERSION.SDK_INT >= 30) {
+                int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                v.setPadding(0,0,0,keyboard);
+            }
+            safeArea = "document.documentElement.style.cssText='--top:"+top/density+
+                "px;--bottom:"+bottom/density+"px;--left:"+left/density+
+                "px;--right:"+right/density+"px'";
+            updateSafeArea();
+            return insets;
+        });
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
@@ -20,6 +80,9 @@ public class Main extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         view.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView v, String url) {
+                updateSafeArea();
+            }
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 android.net.Uri u = req.getUrl();
                 try {

@@ -92,7 +92,7 @@ function catalog(){
  <div class="row"><h3>عروض التخفيض</h3>${btn('عرض الكل ←','tab(1)','pill')}</div>${cards([8])}
  <h3>المنتجات الرائجة</h3>${cards([0,6,7,2])}${partner()}
  <div class="strip">${['story','red','grey'].map(n=>img(n,'story',"zoom('"+n+"')")).join('')}</div>`}
- <section id="list" style="scroll-margin-top:64px"></section>`
+ <section id="list" style="scroll-margin-top:calc(64px + var(--top))"></section>`
  $('input').value=query
  if(!page){hero();$('input').onfocus=()=>{tab(1);$('input').focus()}}
  renderList()
@@ -141,7 +141,7 @@ function render(){
  if(page===4)return detail()
  main.innerHTML='<header><h2>'+['','','الفواتير','حسابي','','الإشعارات','المفضلة','شريك جملة','عن Lazastore'][page]+'</h2>'+(page>4?btn('❮','backPage()','round'):'')+'</header>'
  if(page===2)main.innerHTML+=partner()+'<p>لا توجد فواتير محلية</p>'
- if(page===3)main.innerHTML+=partner()+'<small>التسوق</small><div class="box">'+btn('♡　 المفضلة','go(6)','line')+'</div><small>التفضيلات</small><div class="box">اللغة　 العربية'+btn('☾　 المظهر　 '+(document.body.classList.contains('light')?'فاتح':'داكن'),'theme()','line')+btn('☆　 التعريف بالتطبيق','intro()','line')+'</div><small>المساعدة</small><div class="box">'+btn('عن Lazastore','go(8)','line')+btn(icon(5)+' واتساب','contact()','line')+'</div>'+btn('تسجيل الدخول','go(7)','cta wide')+'<center><h3>Lazastore</h3>v1.10</center>'
+ if(page===3)main.innerHTML+=partner()+'<small>التسوق</small><div class="box">'+btn('♡　 المفضلة','go(6)','line')+'</div><small>التفضيلات</small><div class="box">اللغة　 العربية'+btn('☾　 المظهر　 '+(document.body.classList.contains('light')?'فاتح':'داكن'),'theme()','line')+btn('☆　 التعريف بالتطبيق','intro()','line')+'</div><small>المساعدة</small><div class="box">'+btn('عن Lazastore','go(8)','line')+btn(icon(5)+' واتساب','contact()','line')+'</div>'+btn('تسجيل الدخول','go(7)','cta wide')+'<center><h3>Lazastore</h3>v1.11</center>'
  if(page===5){localStorage.read=1;main.innerHTML+='<small>اليوم</small>'+[0,6].map(i=>'<div class="box" onclick="go(4,'+i+')"><b>صباح الخير لرجال وسيدات الأعمال ☀️</b><p>اكتشفوا أحدث الموديلات من Lazastore · '+products[i][0]+'</p></div>').join('')}
  if(page===6)main.innerHTML+=fav.length?cards(fav,true):'لم تحفظ أي منتج بعد'
  if(page===7)main.innerHTML+='<div class="box">تسجيل الدخول بانتظار ربط خدمة حسابات الجملة.</div>'

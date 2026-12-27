@@ -1,19 +1,19 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{--bg:#120d11;--fg:#fff9fa;--card:#1c1419;--line:#302329;--dim:#b49fa9;--pink:#f2becd;--wine:#391922;background:var(--bg);color:var(--fg);font:13px/1.6 Arial,sans-serif;margin:auto;max-width:600px}
+body{--bg:#120d11;--fg:#fff9fa;--card:#1c1419;--line:#302329;--dim:#b49fa9;--pink:#f2becd;--wine:#391922;background:var(--bg);color:var(--fg);font:13px/1.6 Arial,sans-serif;margin:auto}
 body.light{--bg:#fffafb;--card:white;--line:#efdee5;--fg:#301522;--dim:#805769;--wine:#fae2eb;--pink:#ad345e}
 button,input,select{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:5px 9px;border-radius:32px}
 svg{width:20px;height:20px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
 main{padding:0 14px 90px}h2,h3{margin:14px 0}small{color:var(--dim)}img{display:block;width:100%;object-fit:cover;border-radius:14px}
 .row,header,nav,footer,.tabs{display:flex;align-items:center;justify-content:space-between;gap:7px}
 header{position:sticky;top:0;z-index:4;background:var(--bg);height:58px;margin:0 -14px;padding:8px 14px}
-header.float{position:fixed;left:0;right:0;margin:auto;max-width:600px;background:linear-gradient(#10061066,transparent);color:white}
+header.float{position:fixed;left:0;right:0;margin:auto;background:linear-gradient(#10061066,transparent);color:white}
 .round,.search,.box,article,footer{background:var(--card);border:1px solid var(--line)}
 .round{width:37px;height:37px;display:grid;place-items:center;padding:0;position:relative}
 .float .round,.heart,.count{background:#1a1019aa;color:white}
 .search{flex:1;border-radius:30px;color:var(--dim);display:flex;align-items:center;padding:0 9px;height:39px}
 .search input{min-width:0;width:100%;outline:none;color:var(--fg)}
 .green{color:#45df93;background:#12271f}
-nav,footer{position:fixed;bottom:0;left:0;right:0;margin:auto;max-width:600px;background:var(--card);padding:7px 0;border-top:1px solid var(--line);z-index:5}
+nav,footer{position:fixed;bottom:0;left:0;right:0;margin:auto;background:var(--card);padding:7px 0;border-top:1px solid var(--line);z-index:5}
 nav button{flex:1;color:var(--dim);font-size:11px;padding:0}
 nav svg{display:block;margin:auto auto 3px;width:51px;height:28px;padding:4px;border-radius:20px}
 .active,.pill,.brand{color:var(--pink)}.active svg,.pill{background:var(--wine)}
@@ -81,3 +81,22 @@ body,main *,nav *,aside *{font-family:Cairo,sans-serif}
 #start{font-family:serif;background:radial-gradient(ellipse at 50% 43%,#732a42,#451226 54%,#210915)}
 #start svg{width:70%;max-width:420px}
 #start .motto{top:calc(50% + min(13vw,78px));font:clamp(18px,5.4vw,25px)/1.9 serif;color:#ffe8d7}
+
+/* Draw backgrounds edge to edge and inset interactive controls. */
+:root{--top:0px;--bottom:0px;--left:0px;--right:0px}
+main{padding:0 calc(14px + var(--right)) calc(90px + var(--bottom)) calc(14px + var(--left))}
+header{height:calc(58px + var(--top));padding-top:calc(8px + var(--top))}
+header.float,nav,footer{padding-left:calc(14px + var(--left));padding-right:calc(14px + var(--right))}
+nav,footer{padding-bottom:calc(9px + var(--bottom))}
+aside .close{left:calc(12px + var(--left));top:calc(12px + var(--top))}
+.popup .close{left:12px;top:12px}
+@media(min-width:720px){
+ .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .strip article{flex-basis:22%}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #start svg{width:min(62vw,96vh)}
+ #start .motto{top:65%}
+ .popup img{height:60vh}
+ .popup{width:min(75vw,360px)}
+}
