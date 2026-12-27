@@ -114,11 +114,22 @@
       root.style.transform='scale('+(1+.12*fade*fade)+')'
     }
   }
+  // A single local track keeps the nine attacks aligned even on slower devices.
+  const sound=new Audio("welcome.m4a")
+  function stopSound(){ sound.pause() }
+  function onVisibility(){ if(document.hidden)stopSound() }
+  document.addEventListener("visibilitychange",onVisibility)
+  if(!document.hidden){
+    if(reduced) sound.currentTime=2.45
+    sound.play().catch(()=>{})
+  }
   const begin=performance.now()
   function animate(now){
     const elapsed=now-begin
-    if(elapsed>=(reduced?1400:4800)){
+    if(elapsed>=(reduced?2100:4800)){
       if(!opened)intro()
+      stopSound()
+      document.removeEventListener("visibilitychange",onVisibility)
       root.remove()
       return
     }
