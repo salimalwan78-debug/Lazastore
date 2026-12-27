@@ -4,7 +4,7 @@
   // The first contour is the launcher icon's L translated by (-28,-21).
   const A = 'M0 53V50H4L21 0H25L43 50H47V53H27V50H33L28 36H12L8 50H14V53ZM14 32H27L20 13Z'
   const glyphs = [
-    [0,'M4 0H20V3H15V48H27Q34 48 37 37H40L38 53H0V49H6V3H4Z'],
+    [0,'M6 49V3H4V0H20V3H15V48H27Q34 48 37 37H40L38 53H0V49Z'],
     [43,A],
     [94,'M1 0H39V3L11 49H24Q34 49 36 36H39L38 53H0V50L28 4H16Q6 4 4 16H1Z'],
     [136,A],
@@ -39,7 +39,12 @@
     </g>
     <g transform="translate(0 7) scale(.855)">
       <g id="word" fill-rule="evenodd" stroke="#e8ab68" stroke-width="1.45" stroke-linejoin="round">
-        ${glyphs.map(([x,d])=>`<g transform="translate(${x})"><path d="${d}" fill="url(#gleam)"/></g>`).join('')}
+        ${glyphs.map(([x,d],i)=>`<g transform="translate(${x})">
+          <clipPath id="ink${i}"><rect x="-2" y="-2" width="54" height="58"/></clipPath>
+          <path d="${d}" clip-path="url(#ink${i})" stroke="none" fill="url(#gleam)"/>
+          ${d.split(/(?=M)/).map(part=>`<path class="trace" d="${part}"/>`).join('')}
+          <circle r="2.4" fill="#fffbe0" stroke="none" style="filter:drop-shadow(0 0 4px #ffd694) drop-shadow(0 0 7px #ffbe83)"/>
+        </g>`).join('')}
       </g>
       <g transform="translate(422 0)">
         <path id="star" fill="#fffbe5" style="filter:drop-shadow(0 0 5px #ffda87) drop-shadow(0 0 11px #ffab65)" d="M0 -30Q2 -3 24 0Q2 3 0 30Q-2 3 -24 0Q-2 -3 0 -30Z"/>
@@ -49,7 +54,17 @@
   </svg><div class="motto">صُنعَ ليُكمل أناقَتكِ</div>`
   const find=s=>root.querySelector(s)
   const lotus=find('#lotus'),star=find('#star'),gleam=find('#gleam')
-  const letters=[...root.querySelectorAll('#word path')]
+  // Trace the outside and inner contours in sequence, with a single moving tip.
+  const letters=[...root.querySelectorAll('#word > g')].map(group=>{
+    let length=0
+    const contours=[...group.querySelectorAll('.trace')].map(path=>{
+      const size=path.getTotalLength(),start=length
+      path.style.strokeDasharray=size+' '+size
+      length+=size
+      return {path,size,start}
+    })
+    return {contours,length,tip:group.querySelector('circle'),ink:group.querySelector('rect')}
+  })
   const motto=find('.motto'),ornament=find('#ornament')
   const dust=Array.from({length:32},(_,i)=>{
     const dot=document.createElement('span')
@@ -65,14 +80,25 @@
     const bloom=ease(t/1150)
     lotus.setAttribute('transform',`translate(0 ${24*(1-bloom)}) scale(${bloom*bloom} ${bloom})`)
     lotus.style.opacity=bloom
-    letters.forEach((path,i)=>{
-      const p=ease((t-480-i*193)/190)
-      path.style.opacity=p
-      path.setAttribute('transform',`translate(0 ${(1-p)*14})`)
+    letters.forEach(({contours,length,tip,ink},i)=>{
+      const age=t-480-i*157
+      const distance=length*clamp(age/370)
+      tip.style.opacity=clamp((age+75)/75)*clamp((390-age)/60)
+      for(const {path,size,start} of contours){
+        const travel=Math.max(0,Math.min(size,distance-start))
+        path.style.strokeDashoffset=size-travel
+        if(distance>=start && distance<=start+size){
+          const point=path.getPointAtLength(travel)
+          tip.setAttribute('cx',point.x)
+          tip.setAttribute('cy',point.y)
+        }
+      }
+      const fill=clamp((age-320)/365)
+      ink.setAttribute('y',56-58*fill)
     })
-    const pulse=clamp((t-2310)/1010)
+    const pulse=clamp((t-2540)/1010)
     star.setAttribute('transform',`rotate(${90*pulse}) scale(${Math.sin(Math.PI*pulse)**2})`)
-    gleam.setAttribute('gradientTransform','translate('+(-120+590*clamp((t-1780)/1000))+')')
+    gleam.setAttribute('gradientTransform','translate('+(-120+590*clamp((t-2370)/650))+')')
     ornament.setAttribute('transform',`translate(181.5 92) scale(${ease((t-2100)/700)}) translate(-181.5 -92)`)
     const reveal=ease((t-2300)/800)
     motto.style.opacity=reveal
