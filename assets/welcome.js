@@ -114,7 +114,7 @@
       root.style.transform='scale('+(1+.12*fade*fade)+')'
     }
   }
-  // A single local track keeps the nine attacks aligned even on slower devices.
+  // A single local track keeps the star shimmer aligned even on slower devices.
   const sound=new Audio("welcome.m4a")
   function stopSound(){ sound.pause() }
   function onVisibility(){ if(document.hidden)stopSound() }
