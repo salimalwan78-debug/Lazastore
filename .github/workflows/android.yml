@@ -1,0 +1,65 @@
+name: Build Lazastore APK and AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      signing:
+        description: Signing key
+        type: choice
+        required: true
+        default: test
+        options:
+          - test
+          - release
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ECJ: /tmp/lazastore-ecj.jar
+      BUNDLETOOL: /tmp/lazastore-bundletool.jar
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android tools
+        run: |
+          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.33.0/ecj-3.33.0.jar -o "$ECJ"
+          echo "f7686c4960cf70c2ebc5c500a73a8cfc04541b730c18f1c5c21329889b137f45  $ECJ" | sha256sum -c -
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o "$BUNDLETOOL"
+          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  $BUNDLETOOL" | sha256sum -c -
+      - name: Build with temporary test key
+        if: inputs.signing == 'test'
+        run: bash build.sh
+      - name: Build with upload key
+        if: inputs.signing == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          : "${KEYSTORE_BASE64:?Missing upload keystore}"
+          bash build.sh
+      - name: Check outputs
+        run: |
+          test -s Lazastore.apk
+          test -s Lazastore.aab
+          sha256sum Lazastore.apk Lazastore.aab > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lazastore-${{ inputs.signing }}-${{ github.run_number }}
+          if-no-files-found: error
+          path: |
+            Lazastore.apk
+            Lazastore.aab
+            SHA256SUMS

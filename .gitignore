@@ -1,2 +1,6 @@
 *.idsig
 *.jks
+
+*.aab
+*.keystore
+*.p12
