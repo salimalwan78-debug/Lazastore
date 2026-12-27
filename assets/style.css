@@ -53,11 +53,6 @@ aside,#start{position:fixed;inset:0;background:#090509ce;backdrop-filter:blur(8p
 .popup strong{position:absolute;top:0;left:0;right:0;background:linear-gradient(#471529,transparent);font: bold 34px Georgia;padding:24px 0 50px;border-radius:22px}
 .close{position:absolute;top:12px;left:12px;background:#0008;z-index:1}
 .wide{width:100%;padding:13px;margin-top:14px}
-#start{background:radial-gradient(ellipse at 50% 70%,#73203f,#401224 65%);transition:opacity .4s}
-#start strong{font:bold 47px Georgia;letter-spacing:-2px;animation:appear 1s}
-#start small{color:#ffd5df;margin:14px}
-#start i{width:22px;height:22px;border:2px solid #fff3;border-top-color:white;border-radius:50%;animation:spin 1s infinite linear}
-@keyframes spin{to{transform:rotate(360deg)}}@keyframes appear{from{opacity:0;transform:scale(.85)}}
 .hero img[src="banner.jpg"]{object-fit:fill;width:78%;height:62%;margin-top:15%;background:#440d25}
 .hero strong{font-size:min(5vw,30px);left:2%;top:23%}
 .round sup{position:absolute;left:-2px;top:-5px;border-radius:50%;background:#f2becd;color:#401224;width:15px}
@@ -67,3 +62,19 @@ article img{object-fit:cover}
 .hero img[src="banner.jpg"]{margin-top:0;position:absolute;top:17.45%}
 .round{border-radius:50%}
 .hero .round{background:white;color:#241321}
+#start{
+ background:radial-gradient(ellipse at 48% 44%,#722e42 0%,#491626 56%,#34101e);
+ direction:ltr;overflow:hidden;touch-action:none
+}
+#start svg{
+ position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+ width:76%;max-width:490px;height:auto;overflow:visible;stroke:none
+}
+#start .motto{
+ position:absolute;top:calc(50% + min(11vw,72px));text-align:center;
+ width:100%;color:#ffdee1;font:20px serif;direction:rtl
+}
+#start .credit{position:absolute;bottom:6%;color:#f6d4bc;text-align:center;
+ font:11px Arial;letter-spacing:3px;width:100%}
+#start .dust{position:absolute;border-radius:50%;background:#ffdcac;
+ box-shadow:0 0 6px 1px #fcb895;opacity:0}
