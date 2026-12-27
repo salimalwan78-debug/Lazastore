@@ -74,7 +74,10 @@ article img{object-fit:cover}
  position:absolute;top:calc(50% + min(11vw,72px));text-align:center;
  width:100%;color:#ffdee1;font:20px serif;direction:rtl
 }
-#start .credit{position:absolute;bottom:6%;color:#f6d4bc;text-align:center;
- font:11px Arial;letter-spacing:3px;width:100%}
 #start .dust{position:absolute;border-radius:50%;background:#ffdcac;
  box-shadow:0 0 6px 1px #fcb895;opacity:0}
+@font-face{font-family:Cairo;src:url("Cairo.ttf") format("truetype");font-weight:200 1000;font-display:swap}
+body,main *,nav *,aside *{font-family:Cairo,sans-serif}
+#start{font-family:serif;background:radial-gradient(ellipse at 50% 43%,#732a42,#451226 54%,#210915)}
+#start svg{width:70%;max-width:420px}
+#start .motto{top:calc(50% + min(13vw,78px));font:clamp(18px,5.4vw,25px)/1.9 serif;color:#ffe8d7}

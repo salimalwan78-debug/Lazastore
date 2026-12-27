@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="store.laza.app" android:versionName="1.1" android:versionCode="2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="store.laza.app" android:versionName="1.2" android:versionCode="3">
 <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
 <application android:label="Lazastore" android:icon="@drawable/logo" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
 <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">

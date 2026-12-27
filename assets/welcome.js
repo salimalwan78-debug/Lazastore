@@ -2,7 +2,6 @@
   const root = document.getElementById('start')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const A = 'M0 60L21 0L42 60H32L21 27L14 46H26L29 54H11L9 60Z'
-  // Independent contours allow each light point to follow its own letter.
   const glyphs = [
     [0,'M0 0V60H29L32 51H10V0Z'],
     [31,A],
@@ -14,25 +13,34 @@
     [287,'M0 60V0H17C40 0 44 29 26 37L40 60H28L11 31C31 31 31 9 16 9H10V60Z'],
     [330,'M0 0H33V9H10V25H29V34H10V51H33V60H0Z']
   ]
-  const spark = 'M0 -14Q1 -1 14 0Q1 1 0 14Q-1 1 -14 0Q-1 -1 0 -14Z'
-  root.innerHTML = `<svg viewBox="0 0 363 60">
+  const petals = Array.from({length:8},(_,i)=>i*45)
+  root.innerHTML = `<svg viewBox="0 0 363 60" aria-hidden="true">
     <defs>
-      <linearGradient id="gold"><stop stop-color="#fff"/><stop offset=".5" stop-color="#ffce91"/><stop offset="1" stop-color="#fff"/></linearGradient>
-      <linearGradient id="silk" gradientUnits="userSpaceOnUse" x1="28" x2="335"><stop stop-color="#ffd1b2" stop-opacity="0"/><stop offset=".5" stop-color="#ffddba"/><stop offset="1" stop-color="#ffd1b2" stop-opacity="0"/></linearGradient>
+      <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#b3774d"/><stop offset=".42" stop-color="#fff6cb"/>
+        <stop offset=".7" stop-color="#ce935c"/><stop offset="1" stop-color="#ffe9bd"/>
+      </linearGradient>
+      <linearGradient id="gleam" gradientUnits="userSpaceOnUse" x1="-65" x2="65" y2="35">
+        <stop stop-color="#fff4eb"/><stop offset=".35" stop-color="#edbb82"/>
+        <stop offset=".54" stop-color="#fffde0"/><stop offset="1" stop-color="#fff4eb"/>
+      </linearGradient>
     </defs>
-    ${glyphs.map(([x,d])=>`<g transform="translate(${x})"><path d="${d}" fill-rule="evenodd" stroke="#ffdfbc" stroke-width=".85"/><circle r="2" fill="#fff7da" style="filter:drop-shadow(0 0 4px #ffc693)"/></g>`).join('')}
-    <path id="glint" d="${spark}" fill="white"/>
-    <g id="rule"><path stroke="url(#silk)" stroke-width="1" d="M28 85H335"/><circle cx="181.5" cy="85" r="3" fill="#ffdcba"/></g>
-    </svg><div class="motto">نكبر معًا</div><div class="credit">LAZASTORE</div>
-    <div id="burst" style="position:absolute;left:50%;top:58%;height:0;width:0">
-    <svg viewBox="-15 -15 30 30" style="width:44px"><path d="${spark}" fill="white"/></svg></div>`
-  const letters = [...root.querySelectorAll('svg > g:not(#rule)')].map(g=>{
-    const [path,point]=g.children
-    const length=path.getTotalLength()
-    path.style.strokeDasharray=length
-    return {path,point,length}
-  })
-  const dust=Array.from({length:26},(_,i)=>{
+    <g transform="translate(181.5 -70)">
+      <g id="flower" stroke="url(#metal)" stroke-width="1.8">
+        ${petals.map(a=>`<path transform="rotate(${a})" d="M0 0 Q-25 -23 0 -49 Q25 -23 0 0Z" fill="#ffc58b" fill-opacity=".055"/>`).join('')}
+      </g>
+      <path id="stone" fill="url(#metal)" d="M0 -17Q2 -2 17 0Q2 2 0 17Q-2 2 -17 0Q-2 -2 0 -17"/>
+    </g>
+    <g id="word" fill-rule="evenodd">
+      ${glyphs.map(([x,d])=>`<g transform="translate(${x})"><path d="${d}" fill="url(#gleam)"/></g>`).join('')}
+    </g>
+    <path id="ornament" fill="#eac08f" d="M45 92L165 91V93ZM318 92L198 91V93ZM175 92L181.5 87L188 92L181.5 97Z"/>
+  </svg><div class="motto">صُنعَ ليُكمل أناقَتكِ</div>`
+  const find=s=>root.querySelector(s)
+  const flower=find('#flower'),stone=find('#stone'),gleam=find('#gleam')
+  const letters=[...root.querySelectorAll('#word path')]
+  const motto=find('.motto'),ornament=find('#ornament')
+  const dust=Array.from({length:32},(_,i)=>{
     const dot=document.createElement('span')
     dot.className='dust'
     dot.style.cssText='left:'+((i*37)%99)+'%;top:'+((i*61)%100)+'%;width:2px;height:2px'
@@ -40,46 +48,39 @@
     return dot
   })
   const clamp=x=>Math.min(1,Math.max(0,x))
-  const rule=root.querySelector('#rule'),glint=root.querySelector('#glint')
-  const motto=root.querySelector('.motto'),credit=root.querySelector('.credit')
-  const burst=root.querySelector('#burst')
+  const ease=x=>1-(1-clamp(x))**3
   let opened=false
   function draw(t){
-    letters.forEach(({path,point,length},i)=>{
-      const p=clamp((t-280-i*135)/420)
-      const pt=path.getPointAtLength(p*length)
-      path.style.strokeDashoffset=(1-p)*length
-      path.style.strokeOpacity=clamp(p*12)*(1-clamp((t-2050)/180))
-      path.style.fillOpacity=clamp((t-670-i*135)/360)
-      path.style.fill=Math.abs(t-2180-i*56)<105?'url(#gold)':'white'
-      point.setAttribute('cx',pt.x)
-      point.setAttribute('cy',pt.y)
-      point.style.opacity=p>0&&p<1?1:0
+    const bloom=ease(t/1700)
+    flower.setAttribute('transform',`translate(0 ${100*(1-bloom)}) rotate(${-100*(1-bloom)+t*.003}) scale(${bloom*(1.65-.65*bloom)})`)
+    flower.style.opacity=clamp(t/380)
+    stone.setAttribute('transform',`scale(${ease((t-950)/600)*(1+.1*Math.sin(t/210))})`)
+    letters.forEach((path,i)=>{
+      const side=i-4
+      const p=ease((t-780-Math.abs(side)*120)/950)
+      path.style.opacity=p
+      path.setAttribute('transform',`translate(${side*(1-p)*14} ${(1-p)*38}) rotate(${side*(1-p)*6} 18 30)`)
     })
+    gleam.setAttribute('gradientTransform','translate('+(-120+590*clamp((t-1950)/1250))+')')
+    ornament.setAttribute('transform',`translate(181.5 92) scale(${ease((t-1600)/900)}) translate(-181.5 -92)`)
+    const reveal=ease((t-1920)/900)
+    motto.style.opacity=reveal
+    motto.style.transform='translateY('+14*(1-reveal)+'px)'
     dust.forEach((dot,i)=>{
-      dot.style.opacity=clamp((t-500)/1100)*(.15+.14*Math.sin(i+t/500))
-      dot.style.transform='translateY('+(-t*(i%4+1)/180)+'px)'
+      dot.style.opacity=bloom*(.18+.15*Math.sin(i+t/550))
+      dot.style.transform='translateY('+(-t*(i%4+1)/210)+'px)'
     })
-    const shine=clamp((t-2550)/620)
-    glint.setAttribute('transform',`translate(363 1) rotate(${shine*100}) scale(${Math.sin(Math.PI*shine)})`)
-    const line=clamp((t-2300)/620)
-    rule.setAttribute('transform',`translate(181.5 85) scale(${line}) translate(-181.5 -85)`)
-    motto.style.opacity=credit.style.opacity=clamp((t-2650)/480)
-    motto.style.transform='translateY('+8*(1-clamp((t-2650)/480))+'px)'
-    const exit=clamp((t-4070)/430)
-    burst.style.transform='rotate('+exit*130+'deg) scale('+Math.sin(exit*Math.PI)*1.4+')'
-    burst.style.filter='drop-shadow(0 0 10px #ffbc81)'
-    if(t>=4400){
+    if(t>=4000){
       if(!opened){intro();opened=true}
-      const r=clamp((t-4400)/620)**2*120
-      root.style.webkitMaskImage='radial-gradient(circle farthest-corner at 50% 58%,transparent '+r+'%,black '+(r+6)+'%)'
-      root.style.opacity=1-clamp((t-4720)/300)
+      const fade=clamp((t-4000)/800)
+      root.style.opacity=1-fade*fade*(3-2*fade)
+      root.style.transform='scale('+(1+.12*fade*fade)+')'
     }
   }
   const begin=performance.now()
   function animate(now){
     const elapsed=now-begin
-    if(elapsed>=(reduced?950:5020)){
+    if(elapsed>=(reduced?1400:4800)){
       if(!opened)intro()
       root.remove()
       return
