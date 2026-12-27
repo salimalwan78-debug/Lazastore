@@ -1,8 +1,8 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-PATH="${TOOLS:-$ANDROID_HOME/build-tools/34.0.0}:$PATH"
-platform=${PLATFORM:-$ANDROID_HOME/platforms/android-34/android.jar}
+PATH="${TOOLS:-$ANDROID_HOME/build-tools/36.0.0}:$PATH"
+platform=${PLATFORM:-$ANDROID_HOME/platforms/android-36/android.jar}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 if [ -n "${ECJ:-}" ]; then
@@ -10,7 +10,7 @@ if [ -n "${ECJ:-}" ]; then
 else
  javac --release 8 -classpath "$platform" -d "$out" Main.java
 fi
-d8 --min-api 24 --lib "$platform" --output "$out" "$out"/store/laza/app/*.class
+d8 --min-api 23 --lib "$platform" --output "$out" "$out"/store/laza/app/*.class
 aapt package -M AndroidManifest.xml -S res -A assets -I "$platform" -F "$out/app.apk"
 (cd "$out" && aapt add app.apk classes.dex)
 zipalign 4 "$out/app.apk" "$out/ready.apk"

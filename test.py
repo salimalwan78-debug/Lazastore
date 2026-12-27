@@ -25,6 +25,11 @@ with sync_playwright() as p:
  t.click('nav button:nth-child(4)')
  t.get_by_text('المفضلة').click()
  assert t.locator('article').count()==1
+ t.click('nav button:nth-child(3)')
+ assert t.locator('article').count()==1
+ t.click('nav button:nth-child(4)')
+ t.get_by_text('سياسة الخصوصية').click()
+ assert t.get_by_text('خصوصية Lazastore').is_visible()
  t.reload()
  assert t.evaluate('localStorage.fav')=='[0]'
  print('PASS')

@@ -84,13 +84,19 @@ public class Main extends Activity {
                 updateSafeArea();
             }
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
-                android.net.Uri u = req.getUrl();
+                return !req.isForMainFrame() || openExternal(req.getUrl());
+            }
+            // API 23 dispatches navigation through the String overload.
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                return openExternal(android.net.Uri.parse(url));
+            }
+            private boolean openExternal(android.net.Uri u) {
                 try {
                     if ("share".equals(u.getScheme())) {
                         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain");
                         send.putExtra(Intent.EXTRA_TEXT, u.getQueryParameter("text"));
                         startActivity(Intent.createChooser(send,"Lazastore"));
-                    } else if ("https".equals(u.getScheme()) && "wa.me".equals(u.getHost())) {
+                    } else if ("https".equals(u.getScheme()) && ("wa.me".equals(u.getHost()) || "https://github.com/salimalwan78-debug/Lazastore/issues".equals(u.toString()))) {
                         startActivity(new Intent(Intent.ACTION_VIEW,u));
                     }
                 } catch(ActivityNotFoundException e) {
@@ -99,9 +105,14 @@ public class Main extends Activity {
                 return true;
             }
         });
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
         view.loadUrl("file:///android_asset/index.html");
     }
-    public void onBackPressed(){
+    @Override public void onBackPressed(){ handleBack(); }
+    private void handleBack(){
         view.evaluateJavascript("window.backPage && backPage()", result -> {
             if (!"true".equals(result)) finish();
         });
