@@ -107,9 +107,9 @@
       dot.style.opacity=bloom*(.18+.15*Math.sin(i+t/550))
       dot.style.transform='translateY('+(-t*(i%4+1)/210)+'px)'
     })
-    if(t>=4000){
+    if(t>=5400){
       if(!opened){intro();opened=true}
-      const fade=clamp((t-4000)/800)
+      const fade=clamp((t-5400)/800)
       root.style.opacity=1-fade*fade*(3-2*fade)
       root.style.transform='scale('+(1+.12*fade*fade)+')'
     }
@@ -126,7 +126,7 @@
   const begin=performance.now()
   function animate(now){
     const elapsed=now-begin
-    if(elapsed>=(reduced?2100:4800)){
+    if(elapsed>=(reduced?3750:6200)){
       if(!opened)intro()
       stopSound()
       document.removeEventListener("visibilitychange",onVisibility)
