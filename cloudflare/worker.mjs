@@ -1,12 +1,12 @@
 const ORIGIN='https://appassets.androidplatform.net';
 const BASE='https://lazastore-api.salimalwan78.workers.dev';
-const enc=new TextEncoder();
+const encode=s=>new TextEncoder().encode(s);
 const cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,POST,PATCH,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Prefer,x-upsert','Access-Control-Max-Age':'86400','X-Content-Type-Options':'nosniff'};
 const json=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...extra}});
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
-async function digest(s){return hex(await crypto.subtle.digest('SHA-256',enc.encode(s)))}
+async function digest(s){return hex(await crypto.subtle.digest('SHA-256',encode(s)))}
 async function equal(a,b){const x=await digest(a),y=await digest(b);let d=0;for(let i=0;i<x.length;i++)d|=x.charCodeAt(i)^y.charCodeAt(i);return d===0}
-async function sign(env,s){const k=await crypto.subtle.importKey('raw',enc.encode(env.ADMIN_PASSWORD),{name:'HMAC',hash:'SHA-256'},false,['sign']);return hex(await crypto.subtle.sign('HMAC',k,enc.encode(s)))}
+async function sign(env,s){const k=await crypto.subtle.importKey('raw',encode(env.ADMIN_PASSWORD),{name:'HMAC',hash:'SHA-256'},false,['sign']);return hex(await crypto.subtle.sign('HMAC',k,encode(s)))}
 const ready=env=>typeof env.ADMIN_PASSWORD==='string'&&env.ADMIN_PASSWORD.length>=24&&typeof env.ADMIN_EMAIL==='string'&&env.ADMIN_EMAIL.includes('@');
 async function authorized(req,env){
  if(!ready(env))return false;

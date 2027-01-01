@@ -47,6 +47,26 @@ jobs:
       - name: Initialize D1 without overwriting catalog
         working-directory: cloudflare
         run: npx --no-install wrangler d1 execute lazastore-db --remote --file=schema.sql
+      - name: Isolate runtime and bindings before restoring full Worker
+        working-directory: cloudflare
+        run: |
+          set -eu
+          BASE=https://lazastore-api.salimalwan78.workers.dev
+          # Deploy temporary diagnostics to the existing Worker, preserving secrets.
+          cp wrangler.json diagnostic.json
+          python -c "import json; p='diagnostic.json'; d=json.load(open(p)); d['main']='diagnostic.mjs'; json.dump(d,open(p,'w'))"
+          restore() {
+            echo "Restoring full application Worker"
+            npx --no-install wrangler deploy --keep-vars
+          }
+          trap restore EXIT
+          npx --no-install wrangler deploy --config diagnostic.json --keep-vars
+          for endpoint in runtime d1 r2 secrets; do
+            code=$(curl -sS --max-time 20 --retry 2 -o "$RUNNER_TEMP/diag-$endpoint.json" -w '%{http_code}' "$BASE/diag/$endpoint") || code=000
+            echo "Diagnostic $endpoint: HTTP $code"
+            python -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); print({k:v for k,v in d.items() if k in ('runtime','d1','r2','adminConfigured','ok','stage','error')})" "$RUNNER_TEMP/diag-$endpoint.json" || true
+          done
+          trap - EXIT
       - name: Deploy Worker with private R2 and D1 bindings
         working-directory: cloudflare
         run: npx --no-install wrangler deploy --keep-vars
