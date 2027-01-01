@@ -43,7 +43,7 @@ function tab(p){
 }
 function closeModal(){modal.hidden=true;modal.innerHTML=''}
 function backPage(){
- if(!modal.hidden){closeModal();return true}
+ if(!modal.hidden){closeModal();if(typeof cloudActive!=='undefined'&&cloudActive&&page<2)render();return true}
  if(stack.length){
  let prev=stack.pop();page=prev.page;id=prev.id;pos=prev.pos;render();scrollTo(0,prev.y);return true
  }
@@ -138,7 +138,7 @@ function detail(){
  <footer><b><small>سعر الجملة</small><br>${money(price)}</b>${btn(icon(5)+' مشاركة الطلب','contact('+id+')','buy')}</footer>`
  change(pos)
 }
-function share(){location.href='share://item?text='+encodeURIComponent('Lazastore · '+products[id][0]+' #'+products[id][3]+' · '+money(products[id][1]))}
+function share(){if(!all.includes(id))return;const name=typeof cloudRows!=='undefined'?cloudRows[id].name:products[id][0];location.href='share://item?text='+encodeURIComponent('Lazastore · '+name+' #'+products[id][3]+' · '+money(products[id][1]))}
 function render(){
  closeModal()
  nav.hidden=page===4||page===9
@@ -147,10 +147,10 @@ function render(){
  if(page===4){if(all.includes(id))return detail();page=0;return render()}
  if(page===9&&typeof adminPage==='function')return adminPage()
  main.innerHTML='<header><h2>'+['','','شاهدت مؤخرًا','حسابي','','الإشعارات','المفضلة','سياسة الخصوصية','عن Lazastore'][page]+'</h2>'+(page>4?btn('❮','backPage()','round'):'')+'</header>'
- if(page===2)main.innerHTML+=recent.length?cards(recent,true):'<div class="box">ستجد هنا آخر المنتجات التي شاهدتها خلال هذه الجلسة.</div>'
+ if(page===2)main.innerHTML+=recent.some(i=>all.includes(i))?cards(recent,true):'<div class="box">ستجد هنا آخر المنتجات التي شاهدتها خلال هذه الجلسة.</div>'
  if(page===3)main.innerHTML+='<small>التسوق</small><div class="box">'+btn('♡　 المفضلة','go(6)','line')+'</div><small>التفضيلات</small><div class="box">اللغة　 العربية'+btn('☾　 المظهر　 '+(document.body.classList.contains('light')?'فاتح':'داكن'),'theme()','line')+btn('☆　 التعريف بالتطبيق','intro()','line')+'</div><small>المساعدة</small><div class="box">'+btn('عن Lazastore','go(8)','line')+btn(icon(5)+' واتساب','contact()','line')+'</div>'+btn('سياسة الخصوصية','go(7)','cta wide')+'<center><h3>Lazastore</h3>v1.13</center>'+btn('إدارة المتجر','go(9)','cta wide')+'<div id="syncstatus"></div>'
  if(page===5){localStorage.read=1;main.innerHTML+='<small>منتجات مختارة</small>'+all.slice(0,2).map(i=>'<div class="box" onclick="go(4,'+i+')"><b>صباح الخير لرجال وسيدات الأعمال ☀️</b><p>اكتشفوا أحدث الموديلات من Lazastore · '+products[i][0]+'</p></div>').join('')}
- if(page===6)main.innerHTML+=fav.length?cards(fav,true):'لم تحفظ أي منتج بعد'
+ if(page===6)main.innerHTML+=fav.some(i=>all.includes(i))?cards(fav,true):'لم تحفظ أي منتج بعد'
  if(page===7)main.innerHTML+='<section class="box"><h3>خصوصية Lazastore</h3><p>يجلب التطبيق بيانات المنتجات والصور من خدمة سحابية. يتطلب حساب المدير فقط تسجيل الدخول. لا يستخدم التطبيق إعلانات أو أدوات تتبّع. تبقى المفضلة والمظهر وحالة الإشعارات على جهازك حتى مسح بيانات التطبيق. يزول سجل المشاهدة عند إعادة تحميل التطبيق.</p><p>عند اختيار واتساب أو المشاركة تنتقل تفاصيل المنتج إلى التطبيق الخارجي الذي تختاره وتخضع لسياسة خصوصيته. اختر المستلم قبل إرسال رسالتك.</p><p>للاستفسار عن الخصوصية استخدم رابط الدعم أدناه دون نشر معلوماتك الشخصية.</p></section>'+btn('دعم Lazastore','support()','cta wide')
  if(page===8)main.innerHTML+='<div class="box">Lazastore لتصفح حقائب الجملة ومقارنة الأسعار والطلب عبر واتساب. الأسعار استرشادية. اختر مستلم الطلب في واتساب وتحقق من التوفر والسعر معه قبل الشراء.</div>'
 }

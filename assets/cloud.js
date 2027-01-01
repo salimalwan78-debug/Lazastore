@@ -3,7 +3,7 @@ const cfg=window.LAZA_CONFIG||{};
 const cloudReady=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(cfg.url||'')&&!!cfg.key&&!cfg.key.startsWith('sb_secret_');
 const base=cloudReady?cfg.url.replace(/\/$/,''):'';
 const fallback=products.map((p,i)=>({name:p[0],price:p[1],country:p[2],code:p[3],tag:p[4]||'',images:[String(i),...p.slice(5)],description:'',visible:true,featured:[0,1,6].includes(i),order:i}));
-let cloudActive=false, cloudRows=fallback, cloudRevision=-1, cloudStories=['story','red','grey'], cloudCountries=countries.slice(), cloudPhone=phone, token='', busy=false, syncBusy=false, syncState='', editIndex=-1;
+let draftRevision=-1, cloudActive=false, cloudRows=fallback, cloudRevision=-1, cloudStories=['story','red','grey'], cloudCountries=countries.slice(), cloudPhone=phone, token='', busy=false, syncBusy=false, syncState='', editIndex=-1;
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const validImage=v=>typeof v==='string'&&(/^[a-zA-Z0-9_-]+$/.test(v)||(cloudReady&&v.startsWith(base+'/storage/v1/object/public/catalog-images/')&&/^[a-zA-Z0-9_./:-]+$/.test(v)));
 function cloudImage(n){
@@ -42,7 +42,7 @@ async function api(path,{method='GET',body,auth=false,headers={}}={}){
 }
 function showStatus(){const el=document.getElementById('syncstatus');if(el)el.textContent=syncState}
 async function syncCatalog(){
- if(!cloudReady||syncBusy||busy)return;
+ if(!cloudReady||syncBusy||busy||(page===9&&token))return;
  syncBusy=true;
  try{
   const rows=await api('/rest/v1/catalog?id=eq.1&select=data,revision');
@@ -70,6 +70,9 @@ async function adminLogin(){
   token=result.access_token;
   const allowed=await api('/rest/v1/rpc/is_catalog_admin',{method:'POST',auth:true,headers:{'Content-Type':'application/json'},body:'{}'});
   if(allowed!==true)throw Error('الحساب لا يملك صلاحية الإدارة');
+  const rows=await api('/rest/v1/catalog?id=eq.1&select=data,revision');
+  if(rows.length!==1)throw Error('لم تتم تهيئة الكتالوج');
+  applyCatalog(rows[0].data,rows[0].revision);
   editIndex=-1;adminPage();
  }catch(e){token='';adminNotice('فشل تسجيل الدخول أو لا توجد صلاحية إدارة')}
  finally{busy=false;syncCatalog()}
@@ -85,7 +88,7 @@ function adminPage(){
  if(cloudRevision<0)adminNotice('اتصل بالخدمة وتحقق من تشغيل ملف SQL قبل النشر.');
 }
 function editProduct(i){
- if(busy)return;editIndex=i;
+ if(busy)return;editIndex=i;draftRevision=cloudRevision;
  const p=i<0?{name:'',price:0,code:0,country:0,tag:'',description:'',visible:true,featured:false,order:cloudRows.length,images:[]}:cloudRows[i];
  if(!p)return;
  document.getElementById('admineditor').innerHTML='<section class="box adminform"><h3>'+(i<0?'منتج جديد':'تعديل المنتج')+'</h3>'+[['name','الاسم'],['price','السعر'],['code','رقم المنتج'],['tag','وسم العرض أو التخفيض'],['description','الوصف'],['order','ترتيب الظهور']].map(([k,l])=>'<label>'+l+'<input id="p_'+k+'" '+(['price','code','order'].includes(k)?'type="number" min="0" step="1"':'type="text"')+' value="'+esc(p[k]??'')+'"></label>').join('')+
@@ -106,10 +109,10 @@ async function uploadImages(files){
  return urls
 }
 async function publish(c){
- if(cloudRevision<0)throw Error('لم تتم مزامنة الكتالوج');
+ if(cloudRevision<0||draftRevision!==cloudRevision)throw Error('تغير الكتالوج؛ أعد تسجيل الدخول وحاول مجدداً');
  validateCatalog(c);
  const rows=await api('/rest/v1/catalog?id=eq.1&revision=eq.'+cloudRevision,{method:'PATCH',auth:true,headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({data:c,revision:cloudRevision+1})});
- if(rows.length!==1)throw Error('تم تعديل الكتالوج من جهاز آخر؛ أعد فتح الإدارة وحاول مجدداً');
+ if(rows.length!==1){token='';adminPage();throw Error('تم تعديل الكتالوج من جهاز آخر؛ أعد تسجيل الدخول وحاول مجدداً');}
  applyCatalog(rows[0].data,rows[0].revision);
  try{localStorage.setItem('lazaCatalog',JSON.stringify(rows[0]))}catch(_){}
 }
@@ -134,7 +137,7 @@ async function removeProduct(){
  try{const c=JSON.parse(JSON.stringify(snapshot()));c.products[editIndex]=null;await publish(c);editIndex=-1;adminPage();adminNotice('تم حذف المنتج')}catch(e){adminNotice(e.message)}finally{busy=false;syncCatalog()}
 }
 function editSettings(){
- if(busy)return;
+ if(busy)return;draftRevision=cloudRevision;
  document.getElementById('admineditor').innerHTML='<section class="box adminform"><h3>الأقسام والإعلانات</h3><label>أسماء الأقسام (حافظ على ترتيب الأقسام الحالية؛ أضف في النهاية)<textarea id="s_countries">'+esc(cloudCountries.join('\n'))+'</textarea></label><label>صور الإعلانات الحالية<textarea id="s_stories">'+esc(cloudStories.join('\n'))+'</textarea></label><label>رفع صور الإعلانات<input id="s_files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><label>رقم واتساب الدولي بالأرقام فقط<input id="s_phone" value="'+esc(cloudPhone)+'" inputmode="numeric"></label>'+btn('حفظ ونشر','saveSettings()','cta wide')+'</section>';
 }
 async function saveSettings(){

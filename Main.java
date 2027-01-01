@@ -79,7 +79,8 @@ public class Main extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        // Required for user-selected image URIs returned by the system picker.
+        settings.setAllowContentAccess(true);
         view.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<android.net.Uri[]> cb, FileChooserParams params){
                 if(imageChooser!=null)imageChooser.onReceiveValue(null);
