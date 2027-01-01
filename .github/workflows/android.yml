@@ -1,16 +1,8 @@
-name: Build Lazastore (APK or AAB)
+name: Build Lazastore APK
 
 on:
   workflow_dispatch:
     inputs:
-      output:
-        description: Output format
-        type: choice
-        required: true
-        default: apk
-        options:
-          - apk
-          - aab
       signing:
         description: Signing key
         type: choice
@@ -25,15 +17,17 @@ permissions:
 
 jobs:
   android:
+    if: github.ref_name == 'main' || github.ref_name == 'v1'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       ECJ: /tmp/lazastore-ecj.jar
-      BUILD_TARGET: ${{ inputs.output || 'apk' }}
+      BUILD_TARGET: apk
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.ref_name == 'main' && 'v1' || github.ref_name }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -50,13 +44,8 @@ jobs:
           command -v sdkmanager
           test -s "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
-      - name: Prepare bundletool for AAB only
-        if: inputs.output == 'aab'
-        run: |
-          BUNDLETOOL=/tmp/lazastore-bundletool.jar
-          echo "BUNDLETOOL=$BUNDLETOOL" >> "$GITHUB_ENV"
-          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o "$BUNDLETOOL"
-          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  $BUNDLETOOL" | sha256sum -c -
+      - name: Remove previously tracked build artifacts
+        run: rm -f Lazastore.apk Lazastore.aab SHA256SUMS
       - name: Build with temporary test key
         if: inputs.signing == 'test'
         run: bash build.sh
@@ -71,25 +60,15 @@ jobs:
           : "${KEYSTORE_BASE64:?Missing upload keystore}"
           bash build.sh
       - name: Check APK
-        if: inputs.output != 'aab'
         run: |
           test -s Lazastore.apk
           test ! -e Lazastore.aab
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --min-sdk-version 23 Lazastore.apk
           sha256sum Lazastore.apk > SHA256SUMS
-      - name: Check AAB
-        if: inputs.output == 'aab'
-        run: |
-          test -s Lazastore.aab
-          test ! -e Lazastore.apk
-          java -jar "$BUNDLETOOL" dump manifest --bundle=Lazastore.aab > "$RUNNER_TEMP/manifest.xml"
-          grep -q 'android:minSdkVersion="23"' "$RUNNER_TEMP/manifest.xml"
-          grep -q 'android:targetSdkVersion="36"' "$RUNNER_TEMP/manifest.xml"
-          sha256sum Lazastore.aab > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: Lazastore-${{ inputs.output || 'apk' }}-${{ inputs.signing }}-${{ github.run_number }}
+          name: Lazastore-apk-${{ inputs.signing }}-${{ github.run_number }}
           if-no-files-found: error
           path: |
-            Lazastore.${{ inputs.output || 'apk' }}
+            Lazastore.apk
             SHA256SUMS
