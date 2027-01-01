@@ -1,11 +1,11 @@
 // Cloud catalog uses stable numeric slots; removed slots are never reused.
 const cfg=window.LAZA_CONFIG||{};
-const cloudReady=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(cfg.url||'')&&!!cfg.key&&!cfg.key.startsWith('sb_secret_');
+const cloudReady=cfg.url==='https://lazastore-api.salimalwan78.workers.dev';
 const base=cloudReady?cfg.url.replace(/\/$/,''):'';
 const fallback=products.map((p,i)=>({name:p[0],price:p[1],country:p[2],code:p[3],tag:p[4]||'',images:[String(i),...p.slice(5)],description:'',visible:true,featured:[0,1,6].includes(i),order:i}));
 let draftRevision=-1, cloudActive=false, cloudRows=fallback, cloudRevision=-1, cloudStories=['story','red','grey'], cloudCountries=countries.slice(), cloudPhone=phone, token='', busy=false, syncBusy=false, syncState='', editIndex=-1;
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
-const validImage=v=>typeof v==='string'&&(/^[a-zA-Z0-9_-]+$/.test(v)||(cloudReady&&v.startsWith(base+'/storage/v1/object/public/catalog-images/')&&/^[a-zA-Z0-9_./:-]+$/.test(v)));
+const validImage=v=>typeof v==='string'&&(/^[a-zA-Z0-9_-]+$/.test(v)||(cloudReady&&v.startsWith(base+'/images/')&&/^[a-zA-Z0-9_./:-]+$/.test(v)));
 function cloudImage(n){
  let v=typeof n==='number'?(cloudRows[n]?.images?.[0]||String(n)):String(n);
  if(v.startsWith('storyslot-'))v=cloudStories[Number(v.slice(10))]||'story';
@@ -32,11 +32,13 @@ function applyCatalog(c,rev){
  all=cloudRows.map((p,i)=>p&&p.visible?i:-1).filter(i=>i>=0).sort((a,b)=>cloudRows[a].order-cloudRows[b].order||a-b);
  if(country>=countries.length)country=-1;
  if(page===4&&!all.includes(id)){page=0;stack=[]}
- if(page!==9&&modal.hidden&&!(page<2&&document.activeElement?.tagName==='INPUT'))render();
+ if(page!==9&&modal.hidden){if(page<2&&document.activeElement?.tagName==='INPUT')renderList();else render();}
 }
 async function api(path,{method='GET',body,auth=false,headers={}}={}){
  if(!cloudReady)throw Error('لم يتم ربط الخدمة السحابية بعد');
- const r=await fetch(base+path,{method,headers:{apikey:cfg.key,...(auth?{Authorization:'Bearer '+token}:{}),...headers},body,cache:'no-store'});
+ const r=await fetch(base+path,{method,headers:{...(auth?{Authorization:'Bearer '+token}:{}),...headers},body,cache:'no-store'});
+ if(r.status===409){token='';if(page===9)adminPage();throw Error('تم تعديل الكتالوج من جهاز آخر؛ أعد تسجيل الدخول');}
+ if(r.status===401&&auth){token='';if(page===9)adminPage();throw Error('انتهت الجلسة؛ أعد تسجيل الدخول');}
  if(!r.ok)throw Error('تعذر تنفيذ الطلب ('+r.status+')');
  return r.status===204?null:r.json();
 }
@@ -45,9 +47,9 @@ async function syncCatalog(){
  if(!cloudReady||syncBusy||busy||(page===9&&token))return;
  syncBusy=true;
  try{
-  const rows=await api('/rest/v1/catalog?id=eq.1&select=data,revision');
+  const rows=await api('/catalog');
   if(rows.length!==1)throw Error('لم تتم تهيئة الكتالوج');
-  if(rows[0].revision!==cloudRevision){
+  if(rows[0].revision!==cloudRevision||cloudRows.some(p=>p&&!p.visible)){
    applyCatalog(rows[0].data,rows[0].revision);
    try{localStorage.setItem('lazaCatalog',JSON.stringify(rows[0]))}catch(_){}
   }
@@ -55,8 +57,9 @@ async function syncCatalog(){
  }catch(e){syncState='تعذر الاتصال؛ تُعرض آخر بيانات متاحة'}
  finally{syncBusy=false;showStatus()}
 }
-const originalContact=contact;
+
 contact=function(n){
+ if(n!=null&&!all.includes(n))return;
  const txt='مرحباً Lazastore، '+(n==null?'أود الاستفسار عن المنتجات':'أود طلب '+cloudRows[n].name+' #'+cloudRows[n].code+' بسعر '+money(cloudRows[n].price));
  location.href='https://wa.me/'+cloudPhone+'?text='+encodeURIComponent(txt)
 };
@@ -66,21 +69,19 @@ async function adminLogin(){
  if(!email||!password)return adminNotice('أدخل البريد وكلمة المرور');
  if(busy)return;busy=true;
  try{
-  const result=await api('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+  const result=await api('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
   token=result.access_token;
-  const allowed=await api('/rest/v1/rpc/is_catalog_admin',{method:'POST',auth:true,headers:{'Content-Type':'application/json'},body:'{}'});
-  if(allowed!==true)throw Error('الحساب لا يملك صلاحية الإدارة');
-  const rows=await api('/rest/v1/catalog?id=eq.1&select=data,revision');
+  const rows=await api('/admin/catalog',{auth:true});
   if(rows.length!==1)throw Error('لم تتم تهيئة الكتالوج');
   applyCatalog(rows[0].data,rows[0].revision);
   editIndex=-1;adminPage();
  }catch(e){token='';adminNotice('فشل تسجيل الدخول أو لا توجد صلاحية إدارة')}
  finally{busy=false;syncCatalog()}
 }
-function adminLogout(){token='';editIndex=-1;adminPage()}
+function adminLogout(){token='';editIndex=-1;adminPage();syncCatalog()}
 function adminPage(){
  main.innerHTML='<header><h2>إدارة Lazastore</h2>'+btn('رجوع','backPage()','pill')+'</header><div class="box"><p id="adminmsg" role="status"></p></div>';
- if(!cloudReady){adminNotice('يلزم إعداد Supabase في الإصدار قبل استخدام الإدارة.');return}
+ if(!cloudReady){adminNotice('يلزم إعداد Cloudflare في الإصدار قبل استخدام الإدارة.');return}
  if(!token){
   main.innerHTML+='<section class="box adminform"><label>البريد الإلكتروني<input id="adminemail" type="email" autocomplete="username"></label><label>كلمة المرور<input id="adminpass" type="password" autocomplete="current-password"></label>'+btn('دخول المدير','adminLogin()','cta wide')+'</section>';return
  }
@@ -103,18 +104,18 @@ async function uploadImages(files){
   const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.82));if(!blob)throw Error('تعذر ضغط الصورة');
   const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')+'.jpg';
-  await api('/storage/v1/object/catalog-images/'+key,{method:'POST',auth:true,headers:{'Content-Type':'image/jpeg','x-upsert':'false'},body:blob});
-  urls.push(base+'/storage/v1/object/public/catalog-images/'+key);
+  await api('/admin/images/'+key,{method:'POST',auth:true,headers:{'Content-Type':'image/jpeg','x-upsert':'false'},body:blob});
+  urls.push(base+'/images/'+key);
  }
  return urls
 }
 async function publish(c){
  if(cloudRevision<0||draftRevision!==cloudRevision)throw Error('تغير الكتالوج؛ أعد تسجيل الدخول وحاول مجدداً');
  validateCatalog(c);
- const rows=await api('/rest/v1/catalog?id=eq.1&revision=eq.'+cloudRevision,{method:'PATCH',auth:true,headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({data:c,revision:cloudRevision+1})});
+ const rows=await api('/admin/catalog',{method:'PATCH',auth:true,headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({data:c,revision:cloudRevision+1})});
  if(rows.length!==1){token='';adminPage();throw Error('تم تعديل الكتالوج من جهاز آخر؛ أعد تسجيل الدخول وحاول مجدداً');}
  applyCatalog(rows[0].data,rows[0].revision);
- try{localStorage.setItem('lazaCatalog',JSON.stringify(rows[0]))}catch(_){}
+ try{localStorage.removeItem('lazaCatalog')}catch(_){}
 }
 async function saveProduct(){
  if(busy)return;busy=true;
@@ -146,7 +147,7 @@ async function saveSettings(){
 }
 if(cloudReady){
  try{const cached=JSON.parse(localStorage.getItem('lazaCatalog')||'null');if(cached)applyCatalog(cached.data,cached.revision)}catch(_){}
- syncCatalog();setInterval(()=>{if(!document.hidden)syncCatalog()},15000);
+ syncCatalog();setInterval(()=>{if(!document.hidden)syncCatalog()},120000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncCatalog()});
  window.addEventListener('online',syncCatalog);
 }else syncState='الكتالوج المحلي – الخدمة السحابية غير مهيأة';

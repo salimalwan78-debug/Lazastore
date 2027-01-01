@@ -1,2 +1,2 @@
-// Set these public values before building. Never use a service_role or secret key.
-window.LAZA_CONFIG={url:"",key:""};
+// Public API endpoint; credentials are never bundled.
+window.LAZA_CONFIG={url:"https://lazastore-api.salimalwan78.workers.dev"};

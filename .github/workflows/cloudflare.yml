@@ -1,0 +1,57 @@
+name: Deploy Lazastore Cloudflare
+on:
+  push:
+    branches: [v1]
+    paths: ['cloudflare/**', '.github/workflows/cloudflare.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lazastore-cloudflare-v1
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/v1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: c1138922b314a0ffd141090f327fe006
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve existing D1 database
+        working-directory: cloudflare
+        run: |
+          set -eu
+          : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare token}"
+          curl -fsS --retry 2 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?name=lazastore-db" -o /tmp/laza-d1.json
+          python - <<'PY'
+          import json
+          d=json.load(open('/tmp/laza-d1.json'))
+          matches=[x['uuid'] for x in d.get('result',[]) if x['name']=='lazastore-db']
+          if not d.get('success') or len(matches)!=1: raise SystemExit('Expected exactly one existing lazastore-db')
+          cfg=json.load(open('wrangler.template.json'))
+          cfg['d1_databases'][0]['database_id']=matches[0]
+          json.dump(cfg,open('wrangler.json','w'))
+          PY
+      - name: Install deployment CLI
+        working-directory: cloudflare
+        run: npm install --no-save --ignore-scripts wrangler@4
+      - name: Check Worker syntax
+        run: node --check cloudflare/worker.mjs
+      - name: Initialize D1 without overwriting catalog
+        working-directory: cloudflare
+        run: npx --no-install wrangler d1 execute lazastore-db --remote --file=schema.sql
+      - name: Deploy Worker with private R2 and D1 bindings
+        working-directory: cloudflare
+        run: npx --no-install wrangler deploy --keep-vars
+      - name: Verify catalog
+        run: |
+          curl -fsS --retry 3 https://lazastore-api.salimalwan78.workers.dev/health
+          curl -fsS --retry 3 https://lazastore-api.salimalwan78.workers.dev/catalog -o /tmp/laza-catalog.json
+          python -c "import json; r=json.load(open('/tmp/laza-catalog.json')); assert len(r)==1 and isinstance(r[0]['data']['products'],list)"
