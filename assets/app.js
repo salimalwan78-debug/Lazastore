@@ -1,6 +1,6 @@
 // Set to the store's verified international WhatsApp number (digits only).
 const phone=''
-const products=[
+let products=[
  ['حقيبة شانيل 25',14000,0,111,'رائج','model','wine','colors'],
  ['شانيل ميني كيلي',8500,0,112,'الأكثر مبيعاً'],
  ['شانيل كلاسيك روغان',15000,1,113,'رائج'],
@@ -12,7 +12,7 @@ const products=[
  ['حقيبة بولين صغيرة',7000,2,119],
  ['حقيبة هيكسيس',7000,0,120]
 ]
-const countries=['🇹🇷 تركيا','🇨🇳 الصين','🇮🇷 إيران'],all=products.map((_,i)=>i)
+let countries=['🇹🇷 تركيا','🇨🇳 الصين','🇮🇷 إيران'],all=products.map((_,i)=>i)
 const icons=[
  'M3 10L12 3 21 10V19Q21 21 19 21H5Q3 21 3 19Z M12 17V14',
  'M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10M16 16L22 22',
@@ -26,13 +26,14 @@ const icons=[
 const icon=i=>'<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'
 const $=s=>document.querySelector(s),main=$('main'),nav=$('nav'),modal=$('aside')
 const money=n=>n.toLocaleString('en-US')+' د.ع'
-const img=(n,cls='',click='')=>`<img class="${cls}" src="${n}.jpg" onclick="${click}" alt="">`
+const img=(n,cls='',click='')=>`<img class="${cls}" src="${typeof cloudImage==='function'?cloudImage(n):n+'.jpg'}" onclick="${click}" alt="">`
 const btn=(label,click,cls='')=>`<button class="${cls}" onclick="${click}">${label}</button>`
 let page=0,id=0,pos=0,country=-1,sort=0,query='',slide=0,stack=[],photos=[],fav=JSON.parse(localStorage.fav||'[]')
 document.body.classList.toggle('light',localStorage.theme==='light')
 let recent=[]
 function support(){location.href='https://github.com/salimalwan78-debug/Lazastore/issues'}
 function go(p,n=0){
+ if(p===4&&!all.includes(n))return;
  if(p===4)recent=[n,...recent.filter(i=>i!==n)]
  stack.push({page,id,pos,y:scrollY})
  page=p;id=n;pos=0;render();scrollTo(0,0)
@@ -65,7 +66,7 @@ function toggle(i){
  document.querySelectorAll('.f'+i).forEach(b=>b.textContent=heart(i))
 }
 function cards(ids,grid=false){
- return '<div class="'+(grid?'grid':'strip')+'">'+ids.map(i=>{
+ return '<div class="'+(grid?'grid':'strip')+'">'+ids.filter(i=>all.includes(i)).map(i=>{
  let [name,price,c,,tag]=products[i]
  return `<article onclick="go(4,${i})">${img(i)}${tag?'<span class="tag">'+tag+'</span>':''}
  ${grid?btn(heart(i),'event.stopPropagation();toggle('+i+')','heart f'+i):''}
@@ -82,8 +83,10 @@ function renderList(){
  ${cards(ids.slice(2),true)}`
 }
 function hero(){
- const i=[0,1,6][slide]
- $('.hero').innerHTML=img(slide?i:'banner')+(slide?'':'<strong>Lazastore</strong><img class="edge" src="edge.jpg">')+
+ const items=typeof featuredIds==='function'?featuredIds():[0,1,6];
+ if(!items.length){$('.hero').innerHTML='لا توجد منتجات متاحة';$('.hero').onclick=null;return}
+ const i=items[slide%items.length]
+ $('.hero').innerHTML=img(typeof cloudHero==='function'?cloudHero(i,slide):slide?i:'banner')+(slide||typeof cloudActive!=='undefined'&&cloudActive?'':'<strong>Lazastore</strong><img class="edge" src="edge.jpg">')+
  `<div class="row"><b>${products[i][0]}<br>${money(products[i][1])}</b><span class="round">←</span></div><div class="dots">${[0,1,2].map(x=>slide===x?'━':'•').join('')}</div>`
  $('.hero').onclick=()=>go(4,i)
 }
@@ -91,10 +94,10 @@ function hero(){
 function catalog(){
  main.innerHTML=`<header class="${page?'':'float'}"><div class="search">${icon(1)}<input placeholder="عن ماذا تبحث؟" oninput="query=this.value;renderList()">${btn(icon(6),"document.getElementById('list').scrollIntoView()")}</div>
  ${btn(icon(4)+(localStorage.read?'':'<sup>2</sup>'),'go(5)','round')}${btn(icon(5),'contact()','round green')}</header>
- ${page?'':`<div class="hero"></div><div class="row"><h3>وصل حديثاً</h3>${btn('عرض الكل ←','tab(1)','pill')}</div>${cards([0,1,2,3,4])}
- <div class="row"><h3>اختيارات المتجر</h3>${btn('عرض الكل ←','tab(1)','pill')}</div>${cards([8])}
- <h3>المنتجات الرائجة</h3>${cards([0,6,7,2])}
- <div class="strip">${['story','red','grey'].map(n=>img(n,'story',"zoom('"+n+"')")).join('')}</div>`}
+ ${page?'':`<div class="hero"></div><div class="row"><h3>وصل حديثاً</h3>${btn('عرض الكل ←','tab(1)','pill')}</div>${cards(all.slice(0,5))}
+ <div class="row"><h3>اختيارات المتجر</h3>${btn('عرض الكل ←','tab(1)','pill')}</div>${cards(typeof featuredIds==='function'?featuredIds():[8])}
+ <h3>المنتجات الرائجة</h3>${cards(typeof popularIds==='function'?popularIds():[0,6,7,2])}
+ <div class="strip">${(typeof storyIds==='function'?storyIds():['story','red','grey']).map(n=>img(n,'story',"zoom('"+n+"')")).join('')}</div>`}
  <section id="list" style="scroll-margin-top:calc(64px + var(--top))"></section>`
  $('input').value=query
  if(!page){hero();$('input').onfocus=()=>{tab(1);$('input').focus()}}
@@ -121,7 +124,7 @@ function change(n){
 function detail(){
  const [name,price,c,code,,...extra]=products[id]
  photos=[id,...extra]
- const desc=id===0?'تأتي بواجهة مبطنة بنقشة ماسية، مع سلسلتين ذهبيتين وإغلاق كبس وحلية متدلية على الجانب.':id===6?'حقيبة صغيرة بمقبض علوي وقفل دوّار ذهبي وحزام مخطط قابل للفصل. الأبعاد 21 × 15 × 7 سم.':'تواصل معنا لمعرفة الألوان المتاحة والمقاسات قبل الطلب.'
+ const desc=(typeof cloudDescription==='function'&&cloudDescription(id))||(id===0?'تأتي بواجهة مبطنة بنقشة ماسية، مع سلسلتين ذهبيتين وإغلاق كبس وحلية متدلية على الجانب.':id===6?'حقيبة صغيرة بمقبض علوي وقفل دوّار ذهبي وحزام مخطط قابل للفصل. الأبعاد 21 × 15 × 7 سم.':'تواصل معنا لمعرفة الألوان المتاحة والمقاسات قبل الطلب.')
  main.innerHTML=`<header class="float">${btn('❯','backPage()','round')}<span style="flex:1"></span>${btn(icon(7),'share()','round')}${btn('⤢','zoom(photos[pos])','round')}</header>
  <div class="photo"></div><div class="strip thumbs" style="margin-top:14px"></div>
  <section class="box"><div class="row brand">Lazastore ── <span>#${code}</span></div>
@@ -138,16 +141,17 @@ function detail(){
 function share(){location.href='share://item?text='+encodeURIComponent('Lazastore · '+products[id][0]+' #'+products[id][3]+' · '+money(products[id][1]))}
 function render(){
  closeModal()
- nav.hidden=page===4
+ nav.hidden=page===4||page===9
  nav.innerHTML=['الرئيسية','بحث','شاهدت مؤخرًا','حسابي'].map((s,i)=>btn(icon(i)+s,'tab('+i+')',i===page?'active':'')).join('')
  if(page<2)return catalog()
- if(page===4)return detail()
+ if(page===4){if(all.includes(id))return detail();page=0;return render()}
+ if(page===9&&typeof adminPage==='function')return adminPage()
  main.innerHTML='<header><h2>'+['','','شاهدت مؤخرًا','حسابي','','الإشعارات','المفضلة','سياسة الخصوصية','عن Lazastore'][page]+'</h2>'+(page>4?btn('❮','backPage()','round'):'')+'</header>'
  if(page===2)main.innerHTML+=recent.length?cards(recent,true):'<div class="box">ستجد هنا آخر المنتجات التي شاهدتها خلال هذه الجلسة.</div>'
- if(page===3)main.innerHTML+='<small>التسوق</small><div class="box">'+btn('♡　 المفضلة','go(6)','line')+'</div><small>التفضيلات</small><div class="box">اللغة　 العربية'+btn('☾　 المظهر　 '+(document.body.classList.contains('light')?'فاتح':'داكن'),'theme()','line')+btn('☆　 التعريف بالتطبيق','intro()','line')+'</div><small>المساعدة</small><div class="box">'+btn('عن Lazastore','go(8)','line')+btn(icon(5)+' واتساب','contact()','line')+'</div>'+btn('سياسة الخصوصية','go(7)','cta wide')+'<center><h3>Lazastore</h3>v1.12</center>'
- if(page===5){localStorage.read=1;main.innerHTML+='<small>منتجات مختارة</small>'+[0,6].map(i=>'<div class="box" onclick="go(4,'+i+')"><b>صباح الخير لرجال وسيدات الأعمال ☀️</b><p>اكتشفوا أحدث الموديلات من Lazastore · '+products[i][0]+'</p></div>').join('')}
+ if(page===3)main.innerHTML+='<small>التسوق</small><div class="box">'+btn('♡　 المفضلة','go(6)','line')+'</div><small>التفضيلات</small><div class="box">اللغة　 العربية'+btn('☾　 المظهر　 '+(document.body.classList.contains('light')?'فاتح':'داكن'),'theme()','line')+btn('☆　 التعريف بالتطبيق','intro()','line')+'</div><small>المساعدة</small><div class="box">'+btn('عن Lazastore','go(8)','line')+btn(icon(5)+' واتساب','contact()','line')+'</div>'+btn('سياسة الخصوصية','go(7)','cta wide')+'<center><h3>Lazastore</h3>v1.13</center>'+btn('إدارة المتجر','go(9)','cta wide')+'<div id="syncstatus"></div>'
+ if(page===5){localStorage.read=1;main.innerHTML+='<small>منتجات مختارة</small>'+all.slice(0,2).map(i=>'<div class="box" onclick="go(4,'+i+')"><b>صباح الخير لرجال وسيدات الأعمال ☀️</b><p>اكتشفوا أحدث الموديلات من Lazastore · '+products[i][0]+'</p></div>').join('')}
  if(page===6)main.innerHTML+=fav.length?cards(fav,true):'لم تحفظ أي منتج بعد'
- if(page===7)main.innerHTML+='<section class="box"><h3>خصوصية Lazastore</h3><p>لا يجمع التطبيق بيانات شخصية على خادم ولا يستخدم إعلانات أو أدوات تتبّع. تبقى المفضلة والمظهر وحالة الإشعارات على جهازك حتى مسح بيانات التطبيق. يزول سجل المشاهدة عند إعادة تحميل التطبيق.</p><p>عند اختيار واتساب أو المشاركة تنتقل تفاصيل المنتج إلى التطبيق الخارجي الذي تختاره وتخضع لسياسة خصوصيته. اختر المستلم قبل إرسال رسالتك.</p><p>للاستفسار عن الخصوصية استخدم رابط الدعم أدناه دون نشر معلوماتك الشخصية.</p></section>'+btn('دعم Lazastore','support()','cta wide')
+ if(page===7)main.innerHTML+='<section class="box"><h3>خصوصية Lazastore</h3><p>يجلب التطبيق بيانات المنتجات والصور من خدمة سحابية. يتطلب حساب المدير فقط تسجيل الدخول. لا يستخدم التطبيق إعلانات أو أدوات تتبّع. تبقى المفضلة والمظهر وحالة الإشعارات على جهازك حتى مسح بيانات التطبيق. يزول سجل المشاهدة عند إعادة تحميل التطبيق.</p><p>عند اختيار واتساب أو المشاركة تنتقل تفاصيل المنتج إلى التطبيق الخارجي الذي تختاره وتخضع لسياسة خصوصيته. اختر المستلم قبل إرسال رسالتك.</p><p>للاستفسار عن الخصوصية استخدم رابط الدعم أدناه دون نشر معلوماتك الشخصية.</p></section>'+btn('دعم Lazastore','support()','cta wide')
  if(page===8)main.innerHTML+='<div class="box">Lazastore لتصفح حقائب الجملة ومقارنة الأسعار والطلب عبر واتساب. الأسعار استرشادية. اختر مستلم الطلب في واتساب وتحقق من التوفر والسعر معه قبل الشراء.</div>'
 }
 function theme(){localStorage.theme=document.body.classList.toggle('light')?'light':'dark';render()}

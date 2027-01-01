@@ -9,6 +9,7 @@ import android.widget.Toast;
 
 public class Main extends Activity {
     WebView view;
+    private ValueCallback<android.net.Uri[]> imageChooser;
     private void immersive() {
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController controller = getWindow().getInsetsController();
@@ -79,7 +80,28 @@ public class Main extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        view.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView w, ValueCallback<android.net.Uri[]> cb, FileChooserParams params){
+                if(imageChooser!=null)imageChooser.onReceiveValue(null);
+                imageChooser=cb;
+                Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+                try {startActivityForResult(intent,41);return true;}
+                catch(ActivityNotFoundException e){imageChooser=null;cb.onReceiveValue(null);return true;}
+            }
+        });
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         view.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest req){
+                android.net.Uri u=req.getUrl();
+                if(!"https".equals(u.getScheme())||!"appassets.androidplatform.net".equals(u.getHost()))return null;
+                String path=u.getPath();
+                if(path==null||!path.startsWith("/assets/")||path.contains(".."))return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new java.io.ByteArrayInputStream(new byte[0]));
+                String name=path.substring(8);
+                String mime=name.endsWith(".js")?"application/javascript":name.endsWith(".css")?"text/css":name.endsWith(".html")?"text/html":name.endsWith(".jpg")?"image/jpeg":name.endsWith(".png")?"image/png":name.endsWith(".ttf")?"font/ttf":name.endsWith(".m4a")?"audio/mp4":"application/octet-stream";
+                try{return new WebResourceResponse(mime,(mime.startsWith("text/")||mime.equals("application/javascript"))?"UTF-8":null,getAssets().open(name));}
+                catch(java.io.IOException e){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new java.io.ByteArrayInputStream(new byte[0]));}
+            }
             @Override public void onPageFinished(WebView v, String url) {
                 updateSafeArea();
             }
@@ -109,7 +131,20 @@ public class Main extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
-        view.loadUrl("file:///android_asset/index.html");
+        view.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=41||imageChooser==null)return;
+        android.net.Uri[] selected=null;
+        if(result==RESULT_OK&&data!=null){
+            if(data.getClipData()!=null){
+                android.content.ClipData clip=data.getClipData();
+                selected=new android.net.Uri[clip.getItemCount()];
+                for(int i=0;i<selected.length;i++)selected[i]=clip.getItemAt(i).getUri();
+            }else if(data.getData()!=null)selected=new android.net.Uri[]{data.getData()};
+        }
+        ValueCallback<android.net.Uri[]> cb=imageChooser;imageChooser=null;cb.onReceiveValue(selected);
     }
     @Override public void onBackPressed(){ handleBack(); }
     private void handleBack(){
