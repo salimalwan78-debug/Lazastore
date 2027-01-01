@@ -1,6 +1,6 @@
 // Cloud catalog uses stable numeric slots; removed slots are never reused.
 const cfg=window.LAZA_CONFIG||{};
-const cloudReady=cfg.url==='https://lazastore-api.salimalwan78.workers.dev';
+const cloudReady=cfg.url==='https://lazastore.asiacell.bond';
 const base=cloudReady?cfg.url.replace(/\/$/,''):'';
 const fallback=products.map((p,i)=>({name:p[0],price:p[1],country:p[2],code:p[3],tag:p[4]||'',images:[String(i),...p.slice(5)],description:'',visible:true,featured:[0,1,6].includes(i),order:i}));
 let draftRevision=-1, cloudActive=false, cloudRows=fallback, cloudRevision=-1, cloudStories=['story','red','grey'], cloudCountries=countries.slice(), cloudPhone=phone, token='', busy=false, syncBusy=false, syncState='', editIndex=-1;
@@ -51,7 +51,7 @@ async function syncCatalog(){
   if(rows.length!==1)throw Error('لم تتم تهيئة الكتالوج');
   if(rows[0].revision!==cloudRevision||cloudRows.some(p=>p&&!p.visible)){
    applyCatalog(rows[0].data,rows[0].revision);
-   try{localStorage.setItem('lazaCatalog',JSON.stringify(rows[0]))}catch(_){}
+   try{localStorage.setItem('lazaCatalogV2',JSON.stringify(rows[0]))}catch(_){}
   }
   syncState='الكتالوج متزامن';
  }catch(e){syncState='تعذر الاتصال؛ تُعرض آخر بيانات متاحة'}
@@ -115,7 +115,7 @@ async function publish(c){
  const rows=await api('/admin/catalog',{method:'PATCH',auth:true,headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({data:c,revision:cloudRevision+1})});
  if(rows.length!==1){token='';adminPage();throw Error('تم تعديل الكتالوج من جهاز آخر؛ أعد تسجيل الدخول وحاول مجدداً');}
  applyCatalog(rows[0].data,rows[0].revision);
- try{localStorage.removeItem('lazaCatalog')}catch(_){}
+ try{localStorage.removeItem('lazaCatalogV2')}catch(_){}
 }
 async function saveProduct(){
  if(busy)return;busy=true;
@@ -146,7 +146,7 @@ async function saveSettings(){
  try{const c=JSON.parse(JSON.stringify(snapshot()));c.countries=document.getElementById('s_countries').value.split('\n').map(s=>s.trim()).filter(Boolean);if(c.countries.length<cloudCountries.length)throw Error('لا تحذف أقساماً مرتبطة بالمنتجات؛ أعد تسميتها بدلاً من ذلك');c.stories=document.getElementById('s_stories').value.split('\n').map(s=>s.trim()).filter(Boolean);c.phone=document.getElementById('s_phone').value.trim();if(c.phone&&!/^\d{7,15}$/.test(c.phone))throw Error('رقم واتساب غير صحيح');const files=Array.from(document.getElementById('s_files').files);if(!c.stories.every(validImage)||c.stories.length+files.length>12)throw Error('تحقق من صور الإعلانات');c.stories.push(...await uploadImages(files));await publish(c);adminPage();adminNotice('تم نشر الإعدادات')}catch(e){adminNotice(e.message)}finally{busy=false;syncCatalog()}
 }
 if(cloudReady){
- try{const cached=JSON.parse(localStorage.getItem('lazaCatalog')||'null');if(cached)applyCatalog(cached.data,cached.revision)}catch(_){}
+ try{const cached=JSON.parse(localStorage.getItem('lazaCatalogV2')||'null');if(cached)applyCatalog(cached.data,cached.revision)}catch(_){}
  syncCatalog();setInterval(()=>{if(!document.hidden)syncCatalog()},120000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncCatalog()});
  window.addEventListener('online',syncCatalog);

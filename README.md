@@ -54,3 +54,5 @@ BUNDLETOOL=/path/to/bundletool-all-1.18.2.jar bash build.sh
 بعد النشر افتح Worker → Settings → Variables and Secrets وأضف ADMIN_EMAIL وADMIN_PASSWORD من النوع Secret؛ اختر كلمة مرور عشوائية قوية لا تقل عن 24 محرفاً. لا تضعها في GitHub أو في APK. لا يعمل دخول المدير قبل ضبطهما. يحمي الخادم الدخول بحد 20 محاولة لكل 15 دقيقة على مستوى المتجر، والجلسة صالحة ساعة. تغيير كلمة المرور يبطل الجلسات. الحساب الحالي مدير واحد.
 
 الكتالوج العام يستبعد المنتجات المخفية ويستخدم slots ثابتة. المزامنة كل دقيقتين وعند فتح التطبيق/العودة. الصور المنشورة لها روابط ثابتة فريدة وتخزين مؤقت طويل عبر Worker. تبقى R2 خاصة. حذف المنتج لا يحذف ملف الصورة من R2. لا ترفع صوراً شخصية. الصور القديمة مضمّنة في التطبيق. تحقق من حقوق الصور والأسعار قبل النشر. لا يوجد سقف فوترة مضمون؛ راقب R2 وWorkers.
+
+Production API: https://lazastore.asiacell.bond . Custom domain is managed in the Cloudflare dashboard. The deployment check uses this hostname instead of workers.dev.

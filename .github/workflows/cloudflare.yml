@@ -47,69 +47,24 @@ jobs:
       - name: Initialize D1 without overwriting catalog
         working-directory: cloudflare
         run: npx --no-install wrangler d1 execute lazastore-db --remote --file=schema.sql
-      - name: Isolate runtime and bindings before restoring full Worker
-        working-directory: cloudflare
-        run: |
-          set -eu
-          BASE=https://lazastore-api.salimalwan78.workers.dev
-          # Deploy temporary diagnostics to the existing Worker, preserving secrets.
-          cp wrangler.json diagnostic.json
-          python -c "import json; p='diagnostic.json'; d=json.load(open(p)); d['main']='diagnostic.mjs'; json.dump(d,open(p,'w'))"
-          restore() {
-            echo "Restoring full application Worker"
-            npx --no-install wrangler deploy --keep-vars
-          }
-          trap restore EXIT
-          npx --no-install wrangler deploy --config diagnostic.json --keep-vars
-          for endpoint in runtime d1 r2 secrets; do
-            code=$(curl -sS --max-time 20 --retry 2 -o "$RUNNER_TEMP/diag-$endpoint.json" -w '%{http_code}' "$BASE/diag/$endpoint") || code=000
-            echo "Diagnostic $endpoint: HTTP $code"
-            python -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); print({k:v for k,v in d.items() if k in ('runtime','d1','r2','adminConfigured','ok','stage','error')})" "$RUNNER_TEMP/diag-$endpoint.json" || true
-          done
-          trap - EXIT
       - name: Deploy Worker with private R2 and D1 bindings
         working-directory: cloudflare
         run: npx --no-install wrangler deploy --keep-vars
-      - name: Verify catalog and capture runtime exceptions on failure
-        working-directory: cloudflare
+      - name: Verify public API over custom domain
         run: |
           set -eu
-          BASE=https://lazastore-api.salimalwan78.workers.dev
-          npx --no-install wrangler tail lazastore-api --format json --status error > "$RUNNER_TEMP/laza-tail.json" 2>"$RUNNER_TEMP/laza-tail.err" &
-          TAIL_PID=$!
-          trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT
-          sleep 5
-          result=0
+          BASE=https://lazastore.asiacell.bond
           for endpoint in health catalog; do
-            code=$(curl -sS --max-time 20 --retry 2 -o "$RUNNER_TEMP/laza-$endpoint.json" -w '%{http_code}' "$BASE/$endpoint") || code=000
-            echo "$endpoint HTTP $code"
-            if [ "$code" != 200 ]; then result=1; fi
+            curl -fsS --max-time 20 --retry 3 "$BASE/$endpoint" -o "$RUNNER_TEMP/laza-$endpoint.json"
           done
-          if [ "$result" = 0 ]; then
-            python - <<'PY'
+          python - <<'PY'
           import json,os
           p=os.environ['RUNNER_TEMP']
           h=json.load(open(p+'/laza-health.json'))
           c=json.load(open(p+'/laza-catalog.json'))
           assert h.get('ok') is True
           assert isinstance(c,list) and len(c)==1 and isinstance(c[0]['data']['products'],list)
-          print('Bindings and public catalog verified; adminConfigured:',h.get('adminConfigured'))
+          print('Public API verified. Admin configured:',h.get('adminConfigured'))
+          if h.get('adminConfigured') is not True:
+              print('::warning::Admin secrets need configuration in Cloudflare dashboard')
           PY
-          else
-            sleep 5
-            python - <<'PY'
-          import json,os
-          path=os.environ['RUNNER_TEMP']+'/laza-tail.json'
-          text=open(path).read()
-          decoder=json.JSONDecoder()
-          while text.strip():
-              text=text.lstrip()
-              try: event,n=decoder.raw_decode(text)
-              except ValueError: break
-              text=text[n:]
-              for e in event.get('exceptions',[]):
-                  print('Runtime exception:',str(e.get('name',''))[:100],str(e.get('message',''))[:500])
-          PY
-            if [ ! -s "$RUNNER_TEMP/laza-tail.json" ]; then echo 'No runtime events captured; check Cloudflare Observability live logs.'; fi
-            exit 1
-          fi

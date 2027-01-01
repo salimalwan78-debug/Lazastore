@@ -1,5 +1,5 @@
 const ORIGIN='https://appassets.androidplatform.net';
-const BASE='https://lazastore-api.salimalwan78.workers.dev';
+const BASE='https://lazastore.asiacell.bond';
 const encode=s=>new TextEncoder().encode(s);
 const cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,POST,PATCH,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,Prefer,x-upsert','Access-Control-Max-Age':'86400','X-Content-Type-Options':'nosniff'};
 const json=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...extra}});
