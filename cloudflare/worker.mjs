@@ -45,7 +45,7 @@ export default {async fetch(req,env,ctx){
  if(req.headers.get('Origin')&&req.headers.get('Origin')!==ORIGIN)return json({error:'origin'},403);
  if(m==='OPTIONS')return new Response(null,{status:204,headers:cors});
  if(p==='/health'&&m==='GET')return json({ok:!!env.DB&&!!env.IMAGES,adminConfigured:ready(env)});
- if(p==='/catalog'&&m==='GET')return catalog(env);
+ if(p==='/catalog'&&m==='GET')return await catalog(env);
  if(p.startsWith('/images/')&&m==='GET'){
   const key=p.slice(8);if(!/^[a-f0-9]{32}\.jpg$/.test(key))return json({error:'not found'},404);
   const cacheKey=new Request(BASE+p),cache=caches.default,hit=await cache.match(cacheKey);
@@ -67,7 +67,7 @@ export default {async fetch(req,env,ctx){
  }
  if(!p.startsWith('/admin/'))return json({error:'not found'},404);
  if(!await authorized(req,env))return json({error:'unauthorized'},401);
- if(p==='/admin/catalog'&&m==='GET')return catalog(env,true);
+ if(p==='/admin/catalog'&&m==='GET')return await catalog(env,true);
  if(p==='/admin/catalog'&&m==='PATCH'){
   const b=await body(req,2*1024*1024);
   if(!integer(b.revision)||b.revision<1||!valid(b.data))return json({error:'invalid catalog'},400);
@@ -84,5 +84,5 @@ export default {async fetch(req,env,ctx){
   return json({ok:true},201);
  }
  return json({error:'not found'},404);
- }catch(e){return json({error:e.message==='size'?'request too large':'request failed'},e.message==='size'?413:500)}
+ }catch(e){console.error('Lazastore request failure',e instanceof Error?e.name:'UnknownError');return json({error:e?.message==='size'?'request too large':'request failed'},e?.message==='size'?413:500)}
 }};

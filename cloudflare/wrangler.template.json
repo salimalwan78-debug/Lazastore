@@ -15,5 +15,10 @@
       "binding": "IMAGES",
       "bucket_name": "lazastore-images"
     }
-  ]
+  ],
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
 }

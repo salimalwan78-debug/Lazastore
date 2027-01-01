@@ -41,7 +41,7 @@ jobs:
           PY
       - name: Install deployment CLI
         working-directory: cloudflare
-        run: npm install --no-save --ignore-scripts wrangler@4
+        run: npm install --no-save --ignore-scripts wrangler@4.177.0
       - name: Check Worker syntax
         run: node --check cloudflare/worker.mjs
       - name: Initialize D1 without overwriting catalog
@@ -50,8 +50,46 @@ jobs:
       - name: Deploy Worker with private R2 and D1 bindings
         working-directory: cloudflare
         run: npx --no-install wrangler deploy --keep-vars
-      - name: Verify catalog
+      - name: Verify catalog and capture runtime exceptions on failure
+        working-directory: cloudflare
         run: |
-          curl -fsS --retry 3 https://lazastore-api.salimalwan78.workers.dev/health
-          curl -fsS --retry 3 https://lazastore-api.salimalwan78.workers.dev/catalog -o /tmp/laza-catalog.json
-          python -c "import json; r=json.load(open('/tmp/laza-catalog.json')); assert len(r)==1 and isinstance(r[0]['data']['products'],list)"
+          set -eu
+          BASE=https://lazastore-api.salimalwan78.workers.dev
+          npx --no-install wrangler tail lazastore-api --format json --status error > "$RUNNER_TEMP/laza-tail.json" 2>"$RUNNER_TEMP/laza-tail.err" &
+          TAIL_PID=$!
+          trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT
+          sleep 5
+          result=0
+          for endpoint in health catalog; do
+            code=$(curl -sS --max-time 20 --retry 2 -o "$RUNNER_TEMP/laza-$endpoint.json" -w '%{http_code}' "$BASE/$endpoint") || code=000
+            echo "$endpoint HTTP $code"
+            if [ "$code" != 200 ]; then result=1; fi
+          done
+          if [ "$result" = 0 ]; then
+            python - <<'PY'
+          import json,os
+          p=os.environ['RUNNER_TEMP']
+          h=json.load(open(p+'/laza-health.json'))
+          c=json.load(open(p+'/laza-catalog.json'))
+          assert h.get('ok') is True
+          assert isinstance(c,list) and len(c)==1 and isinstance(c[0]['data']['products'],list)
+          print('Bindings and public catalog verified; adminConfigured:',h.get('adminConfigured'))
+          PY
+          else
+            sleep 5
+            python - <<'PY'
+          import json,os
+          path=os.environ['RUNNER_TEMP']+'/laza-tail.json'
+          text=open(path).read()
+          decoder=json.JSONDecoder()
+          while text.strip():
+              text=text.lstrip()
+              try: event,n=decoder.raw_decode(text)
+              except ValueError: break
+              text=text[n:]
+              for e in event.get('exceptions',[]):
+                  print('Runtime exception:',str(e.get('name',''))[:100],str(e.get('message',''))[:500])
+          PY
+            if [ ! -s "$RUNNER_TEMP/laza-tail.json" ]; then echo 'No runtime events captured; check Cloudflare Observability live logs.'; fi
+            exit 1
+          fi
