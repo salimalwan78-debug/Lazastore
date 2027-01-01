@@ -10,6 +10,43 @@ import android.widget.Toast;
 public class Main extends Activity {
     WebView view;
     private ValueCallback<android.net.Uri[]> imageChooser;
+    // The bridge is available only inside the bundled app; all navigation is blocked or external.
+    public class SessionVault {
+        private javax.crypto.SecretKey key() throws Exception {
+            java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            String alias="lazastore_admin_session";
+            if(!ks.containsAlias(alias)){
+                javax.crypto.KeyGenerator g=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore");
+                g.init(new android.security.keystore.KeyGenParameterSpec.Builder(alias,
+                    android.security.keystore.KeyProperties.PURPOSE_ENCRYPT|android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes("GCM").setEncryptionPaddings("NoPadding").build());
+                g.generateKey();
+            }
+            return (javax.crypto.SecretKey)ks.getKey(alias,null);
+        }
+        private android.content.SharedPreferences prefs(){return getSharedPreferences("admin_vault",MODE_PRIVATE);}
+        @JavascriptInterface public synchronized String load(){
+            try{
+                String raw=prefs().getString("session","");
+                if(raw.isEmpty())return "";
+                String[] p=raw.split(":",2);
+                javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(javax.crypto.Cipher.DECRYPT_MODE,key(),new javax.crypto.spec.GCMParameterSpec(128,android.util.Base64.decode(p[0],2)));
+                return new String(c.doFinal(android.util.Base64.decode(p[1],2)),java.nio.charset.StandardCharsets.UTF_8);
+            }catch(Exception e){clear();return "";}
+        }
+        @JavascriptInterface public synchronized boolean save(String token){
+            if(token==null||!token.matches("s1\\.[a-f0-9]{64}"))return false;
+            try{
+                javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE,key());
+                String raw=android.util.Base64.encodeToString(c.getIV(),2)+":"+android.util.Base64.encodeToString(c.doFinal(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)),2);
+                return prefs().edit().putString("session",raw).commit();
+            }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public synchronized void clear(){prefs().edit().remove("session").commit();}
+    }
     private void immersive() {
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController controller = getWindow().getInsetsController();
@@ -132,6 +169,7 @@ public class Main extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
+        view.addJavascriptInterface(new SessionVault(),"LazaSession");
         view.loadUrl("https://appassets.androidplatform.net/assets/index.html");
     }
     @Override protected void onActivityResult(int request,int result,Intent data){

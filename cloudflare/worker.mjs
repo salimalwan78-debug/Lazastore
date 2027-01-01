@@ -11,6 +11,10 @@ const ready=env=>typeof env.ADMIN_PASSWORD==='string'&&env.ADMIN_PASSWORD.length
 async function authorized(req,env){
  if(!ready(env))return false;
  const t=(req.headers.get('Authorization')||'').replace(/^Bearer /,'');
+ if(/^s1\.[a-f0-9]{64}$/.test(t)){
+  const key=await sign(env,'session:'+env.ADMIN_EMAIL.trim().toLowerCase()+':'+t);
+  return !!await env.DB.prepare('SELECT token_hash FROM admin_sessions WHERE token_hash=?').bind(key).first();
+ }
  const [expiry,nonce,mac,...extra]=t.split('.');
  if(extra.length||!/^\d{10}$/.test(expiry||'')||! /^[a-f0-9]{32}$/.test(nonce||'')||! /^[a-f0-9]{64}$/.test(mac||'')||Number(expiry)<=Date.now()/1000)return false;
  return equal(mac,await sign(env,expiry+'.'+nonce));
@@ -63,10 +67,21 @@ export default {async fetch(req,env,ctx){
   const b=await body(req,4096);
   if(typeof b.email!=='string'||typeof b.password!=='string'||!await equal(b.email.trim().toLowerCase(),env.ADMIN_EMAIL.trim().toLowerCase())||!await equal(b.password,env.ADMIN_PASSWORD))return json({error:'invalid credentials'},401);
   const exp=Math.floor(Date.now()/1000)+3600,nonce=hex(crypto.getRandomValues(new Uint8Array(16))),s=exp+'.'+nonce;
+  if(b.persistent===true){
+   const session='s1.'+hex(crypto.getRandomValues(new Uint8Array(32)));
+   const key=await sign(env,'session:'+env.ADMIN_EMAIL.trim().toLowerCase()+':'+session);
+   await env.DB.prepare('INSERT INTO admin_sessions(token_hash,created_at) VALUES(?,?)').bind(key,Math.floor(Date.now()/1000)).run();
+   return json({access_token:session});
+  }
   return json({access_token:s+'.'+await sign(env,s)});
  }
  if(!p.startsWith('/admin/'))return json({error:'not found'},404);
  if(!await authorized(req,env))return json({error:'unauthorized'},401);
+ if(p==='/admin/logout'&&m==='POST'){
+  const t=(req.headers.get('Authorization')||'').replace(/^Bearer /,'');
+  if(/^s1\.[a-f0-9]{64}$/.test(t))await env.DB.prepare('DELETE FROM admin_sessions WHERE token_hash=?').bind(await sign(env,'session:'+env.ADMIN_EMAIL.trim().toLowerCase()+':'+t)).run();
+  return json({ok:true});
+ }
  if(p==='/admin/catalog'&&m==='GET')return await catalog(env,true);
  if(p==='/admin/catalog'&&m==='PATCH'){
   const b=await body(req,2*1024*1024);

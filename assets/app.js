@@ -43,6 +43,7 @@ function tab(p){
 }
 function closeModal(){modal.hidden=true;modal.innerHTML=''}
 function backPage(){
+ if(page===9&&typeof adminReturn!=='undefined')adminReturn=false;
  if(!modal.hidden){closeModal();if(typeof cloudActive!=='undefined'&&cloudActive&&page<2)render();return true}
  if(stack.length){
  let prev=stack.pop();page=prev.page;id=prev.id;pos=prev.pos;render();scrollTo(0,prev.y);return true
@@ -70,7 +71,7 @@ function cards(ids,grid=false){
  let [name,price,c,,tag]=products[i]
  return `<article onclick="go(4,${i})">${img(i)}${tag?'<span class="tag">'+tag+'</span>':''}
  ${grid?btn(heart(i),'event.stopPropagation();toggle('+i+')','heart f'+i):''}
- <small class="brand">Lazastore ${countries[c].split(' ')[0]}</small><b>${name}</b><b>${money(price)}</b></article>`
+ <small class="brand">Lazastore ${countries[c].split(' ')[0]}</small><b>${name}</b><b>${money(price)}</b>${typeof adminEditButton==='function'?adminEditButton(i):''}</article>`
  }).join('')+'</div>'
 }
 function renderList(){
@@ -127,7 +128,7 @@ function detail(){
  const desc=(typeof cloudDescription==='function'&&cloudDescription(id))||(id===0?'تأتي بواجهة مبطنة بنقشة ماسية، مع سلسلتين ذهبيتين وإغلاق كبس وحلية متدلية على الجانب.':id===6?'حقيبة صغيرة بمقبض علوي وقفل دوّار ذهبي وحزام مخطط قابل للفصل. الأبعاد 21 × 15 × 7 سم.':'تواصل معنا لمعرفة الألوان المتاحة والمقاسات قبل الطلب.')
  main.innerHTML=`<header class="float">${btn('❯','backPage()','round')}<span style="flex:1"></span>${btn(icon(7),'share()','round')}${btn('⤢','zoom(photos[pos])','round')}</header>
  <div class="photo"></div><div class="strip thumbs" style="margin-top:14px"></div>
- <section class="box"><div class="row brand">Lazastore ── <span>#${code}</span></div>
+ <section class="box">${typeof adminEditButton==='function'?adminEditButton(id,'cta wide'):''}<div class="row brand">Lazastore ── <span>#${code}</span></div>
  <div class="row"><h2>${name}</h2>${btn(heart(id),'toggle('+id+')','round f'+id)}</div>
  <span class="pill">صنع في ${countries[c]}</span><hr style="border:1px solid var(--line);margin:16px 0">
  <small>سعر الجملة</small><h2 style="font-size:23px;margin:0">${money(price)}</h2>
@@ -145,13 +146,13 @@ function render(){
  nav.innerHTML=['الرئيسية','بحث','شاهدت مؤخرًا','حسابي'].map((s,i)=>btn(icon(i)+s,'tab('+i+')',i===page?'active':'')).join('')
  if(page<2)return catalog()
  if(page===4){if(all.includes(id))return detail();page=0;return render()}
- if(page===9&&typeof adminPage==='function')return adminPage()
+ if(page===9&&typeof adminPage==='function'){adminPage();if(token&&!busy&&!restoring&&!adminReturn)refreshAdmin();return}
  main.innerHTML='<header><h2>'+['','','شاهدت مؤخرًا','حسابي','','الإشعارات','المفضلة','سياسة الخصوصية','عن Lazastore'][page]+'</h2>'+(page>4?btn('❮','backPage()','round'):'')+'</header>'
  if(page===2)main.innerHTML+=recent.some(i=>all.includes(i))?cards(recent,true):'<div class="box">ستجد هنا آخر المنتجات التي شاهدتها خلال هذه الجلسة.</div>'
- if(page===3)main.innerHTML+='<small>التسوق</small><div class="box">'+btn('♡　 المفضلة','go(6)','line')+'</div><small>التفضيلات</small><div class="box">اللغة　 العربية'+btn('☾　 المظهر　 '+(document.body.classList.contains('light')?'فاتح':'داكن'),'theme()','line')+btn('☆　 التعريف بالتطبيق','intro()','line')+'</div><small>المساعدة</small><div class="box">'+btn('عن Lazastore','go(8)','line')+btn(icon(5)+' واتساب','contact()','line')+'</div>'+btn('سياسة الخصوصية','go(7)','cta wide')+'<center><h3>Lazastore</h3>v1.13</center>'+btn('إدارة المتجر','go(9)','cta wide')+'<div id="syncstatus"></div>'
+ if(page===3)main.innerHTML+='<small>التسوق</small><div class="box">'+btn('♡　 المفضلة','go(6)','line')+'</div><small>التفضيلات</small><div class="box">اللغة　 العربية'+btn('☾　 المظهر　 '+(document.body.classList.contains('light')?'فاتح':'داكن'),'theme()','line')+btn('☆　 التعريف بالتطبيق','intro()','line')+'</div><small>المساعدة</small><div class="box">'+btn('عن Lazastore','go(8)','line')+btn(icon(5)+' واتساب','contact()','line')+'</div>'+btn('سياسة الخصوصية','go(7)','cta wide')+'<center><h3>Lazastore</h3>v1.14</center>'+btn('إدارة المتجر','go(9)','cta wide')+'<div id="syncstatus"></div>'
  if(page===5){localStorage.read=1;main.innerHTML+='<small>منتجات مختارة</small>'+all.slice(0,2).map(i=>'<div class="box" onclick="go(4,'+i+')"><b>صباح الخير لرجال وسيدات الأعمال ☀️</b><p>اكتشفوا أحدث الموديلات من Lazastore · '+products[i][0]+'</p></div>').join('')}
  if(page===6)main.innerHTML+=fav.some(i=>all.includes(i))?cards(fav,true):'لم تحفظ أي منتج بعد'
- if(page===7)main.innerHTML+='<section class="box"><h3>خصوصية Lazastore</h3><p>يجلب التطبيق بيانات المنتجات والصور من خدمة سحابية. يتطلب حساب المدير فقط تسجيل الدخول. لا يستخدم التطبيق إعلانات أو أدوات تتبّع. تبقى المفضلة والمظهر وحالة الإشعارات على جهازك حتى مسح بيانات التطبيق. يزول سجل المشاهدة عند إعادة تحميل التطبيق.</p><p>عند اختيار واتساب أو المشاركة تنتقل تفاصيل المنتج إلى التطبيق الخارجي الذي تختاره وتخضع لسياسة خصوصيته. اختر المستلم قبل إرسال رسالتك.</p><p>للاستفسار عن الخصوصية استخدم رابط الدعم أدناه دون نشر معلوماتك الشخصية.</p></section>'+btn('دعم Lazastore','support()','cta wide')
+ if(page===7)main.innerHTML+='<section class="box"><h3>خصوصية Lazastore</h3><p>يجلب التطبيق بيانات المنتجات والصور من خدمة سحابية. يتطلب حساب المدير فقط تسجيل الدخول، وتحفظ جلسة المدير مشفرة على الجهاز حتى تسجيل الخروج أو إبطالها. لا يستخدم التطبيق إعلانات أو أدوات تتبّع. تبقى المفضلة والمظهر وحالة الإشعارات على جهازك حتى مسح بيانات التطبيق. يزول سجل المشاهدة عند إعادة تحميل التطبيق.</p><p>عند اختيار واتساب أو المشاركة تنتقل تفاصيل المنتج إلى التطبيق الخارجي الذي تختاره وتخضع لسياسة خصوصيته. اختر المستلم قبل إرسال رسالتك.</p><p>للاستفسار عن الخصوصية استخدم رابط الدعم أدناه دون نشر معلوماتك الشخصية.</p></section>'+btn('دعم Lazastore','support()','cta wide')
  if(page===8)main.innerHTML+='<div class="box">Lazastore لتصفح حقائب الجملة ومقارنة الأسعار والطلب عبر واتساب. الأسعار استرشادية. اختر مستلم الطلب في واتساب وتحقق من التوفر والسعر معه قبل الشراء.</div>'
 }
 function theme(){localStorage.theme=document.body.classList.toggle('light')?'light':'dark';render()}
